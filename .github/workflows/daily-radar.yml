@@ -1,0 +1,85 @@
+name: Daily AI Radar Update & GitHub Pages Deploy
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    # 每天 00:00 UTC = 台灣時間每天早上 08:00 自動執行
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+    inputs:
+      max_new:
+        description: "本次最多自動收錄的新趨勢專案數"
+        required: false
+        default: "3"
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-and-radar"
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch daily GitHub Trending AI repos & refresh stars
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          MAX_NEW="${{ github.event.inputs.max_new || '3' }}"
+          python3 scripts/fetch-daily-trending.py --max-new "$MAX_NEW"
+
+      - name: Commit and push updated dataset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet src/data/projects.js src/data/ai_digest.md; then
+            echo "No dataset changes to commit."
+            exit 0
+          fi
+          TODAY=$(TZ="Asia/Taipei" date +%Y-%m-%d)
+          git add src/data/projects.js src/data/ai_digest.md
+          git commit -m "chore(radar): daily AI trending update (${TODAY})"
+          git push origin HEAD:main
+
+  deploy-pages:
+    needs: [update-data]
+    if: always() && (needs.update-data.result == 'success' || needs.update-data.result == 'skipped')
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

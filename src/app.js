@@ -1,0 +1,1502 @@
+/**
+ * GitHub Trending AI Radar & Project Fit Analyzer — Application Logic (v2)
+ */
+
+(function () {
+  "use strict";
+
+  const META = window.RADAR_META || {
+    lastUpdated: "2026-12-19",
+    categories: ["熱門 Top 3", "竄紅黑馬", "高熱延續"],
+    domains: ["Agent Skills", "本地推論", "資安紅隊", "影音視覺", "上下文與記憶", "開發工具"]
+  };
+  const DIMENSIONS = window.RADAR_DIMENSIONS || [];
+  const PROJECTS = window.RADAR_PROJECTS || [];
+
+  // Curated color palette per domain (harmonious, dark & light friendly, zero neon purple)
+  const DOMAIN_COLORS = {
+    "Agent Skills": "#10b981",
+    "本地推論": "#0ea5e9",
+    "資安紅隊": "#f43f5e",
+    "影音視覺": "#f59e0b",
+    "上下文與記憶": "#14b8a6",
+    "開發工具": "#64748b"
+  };
+
+  // Accurate GitHub-inspired language indicator colors
+  const LANG_COLORS = {
+    TypeScript: "#3178c6",
+    JavaScript: "#eab308",
+    Python: "#3572a5",
+    Rust: "#dea584",
+    "C++": "#f34b7d",
+    C: "#7c8ea6",
+    HTML: "#e34c26",
+    SVG: "#ff9900",
+    Go: "#00add8",
+    Swift: "#f05138"
+  };
+
+  // Analyzer Quick Presets
+  const ANALYZER_PRESETS = [
+    {
+      id: "b2b-hrtech",
+      label: "B2B 招募科技新創",
+      description:
+        "我們是一家 B2B 招募科技 SaaS 新創，正在快速迭代前端平台與候選人評測功能。需要確保企業客戶個資與 API 金鑰的資安合規、上線前安全稽核；同時希望自動化產出新功能發表 Demo 影片、商業提案架構圖表，以及免機器人進會議室的本機客戶訪談紀錄與市場競品調研。"
+    },
+    {
+      id: "ai-agent-workflow",
+      label: "AI Agent 工作流",
+      description:
+        "我們的研發團隊重度使用 Claude Code、Codex 與 Gemini CLI 進行多代理並行開發。目前最大痛點是長日誌與讀檔造成上下文 Token 爆炸、AI 容易過度設計造成 PR 臃腫、缺乏人在迴路的計畫與 Diff 審閱介面，也希望能標準化團隊外掛（Skills/MCP）並將常用 GUI 工具轉成穩定 CLI。"
+    },
+    {
+      id: "support-automation",
+      label: "技術支援自動化",
+      description:
+        "我們要建置企業級技術支援與客服自動化系統：需要穩定抓取多份官方網頁文件與 FAQ 轉為乾淨 Markdown/JSON 餵給 RAG 知識庫、以透明資料夾架構組織 SOP 記憶供代理按需路由，並確保客戶線上排錯會議紀錄留在本地保障隱私，同時透過本機推論降低雲端推論費用。"
+    },
+    {
+      id: "local-privacy-rd",
+      label: "本機隱私與研發模擬",
+      description:
+        "我們在高度注重資料隱私與地端成本的環境下工作，希望在個人工作站或消費級 GPU / Apple Silicon / 高速 NVMe 硬體上一鍵運行大型 MoE 本地推論模型（相容 OpenAI/Anthropic API），兼顧機密金鑰治理、離線會議筆記與工程/物理模擬加速。"
+    }
+  ];
+
+  // Application State
+  const state = {
+    theme: "dark",
+    category: "全部",
+    domain: "全部領域",
+    onlyToday: false,
+    search: "",
+    sort: "featured",
+    heroChartTab: "domain",
+    activeModalProjectId: null,
+    selectedPresetId: "b2b-hrtech",
+    boostedDimensions: new Set(),
+    checkpoints: loadCheckpoints()
+  };
+
+  // DOM References
+  const dom = {
+    root: document.documentElement,
+    themeToggle: document.getElementById("theme-toggle"),
+    themeIcon: document.getElementById("theme-icon"),
+    themeLabel: document.getElementById("theme-label"),
+
+    metaLastUpdated: document.getElementById("meta-last-updated"),
+    kpiTotalProjects: document.getElementById("kpi-total-projects"),
+    kpiTotalStars: document.getElementById("kpi-total-stars"),
+    kpiCatRatio: document.getElementById("kpi-cat-ratio"),
+    kpiSustainedNote: document.getElementById("kpi-sustained-note"),
+    kpiTodayCount: document.getElementById("kpi-today-count"),
+    kpiTodayDate: document.getElementById("kpi-today-date"),
+    btnJumpToday: document.getElementById("btn-jump-today"),
+
+    spotlightDateLabel: document.getElementById("spotlight-date-label"),
+    spotlightGrid: document.getElementById("spotlight-grid"),
+
+    chartTabDomain: document.getElementById("chart-tab-domain"),
+    chartTabStars: document.getElementById("chart-tab-stars"),
+    heroChartDomain: document.getElementById("hero-chart-domain"),
+    heroChartStars: document.getElementById("hero-chart-stars"),
+    domainDonutSvg: document.getElementById("domain-donut-svg"),
+    domainLegendList: document.getElementById("domain-legend-list"),
+    starsBarSvg: document.getElementById("stars-bar-svg"),
+    chartActiveHint: document.getElementById("chart-active-hint"),
+
+    resultCounter: document.getElementById("result-counter"),
+    searchInput: document.getElementById("search-input"),
+    clearSearchBtn: document.getElementById("clear-search-btn"),
+    sortSelect: document.getElementById("sort-select"),
+    resetFiltersBtn: document.getElementById("reset-filters-btn"),
+    categoryFilters: document.getElementById("category-filters"),
+    domainFilters: document.getElementById("domain-filters"),
+    projectGrid: document.getElementById("project-grid"),
+    emptyState: document.getElementById("empty-state"),
+    emptyStateTitle: document.getElementById("empty-state-title"),
+    emptyStateDesc: document.getElementById("empty-state-desc"),
+    emptyResetBtn: document.getElementById("empty-reset-btn"),
+
+    analyzerModeBadge: document.getElementById("analyzer-mode-badge"),
+    presetButtons: document.getElementById("preset-buttons"),
+    projectDescInput: document.getElementById("project-desc-input"),
+    dimensionBoostChips: document.getElementById("dimension-boost-chips"),
+    clearBoostBtn: document.getElementById("clear-boost-btn"),
+    runAnalyzerBtn: document.getElementById("run-analyzer-btn"),
+    clearAnalyzerBtn: document.getElementById("clear-analyzer-btn"),
+    analyzerMatchedCount: document.getElementById("analyzer-matched-count"),
+    analyzerResults: document.getElementById("analyzer-results"),
+    analyzerDimChart: document.getElementById("analyzer-dim-chart"),
+    analyzerKeywordHits: document.getElementById("analyzer-keyword-hits"),
+    analyzerTop5Chart: document.getElementById("analyzer-top5-chart"),
+    analyzerTop5List: document.getElementById("analyzer-top5-list"),
+
+    modal: document.getElementById("project-modal"),
+    modalAvatar: document.getElementById("modal-avatar"),
+    modalBadges: document.getElementById("modal-badges"),
+    modalTitle: document.getElementById("modal-title"),
+    modalHeatLine: document.getElementById("modal-heat-line"),
+    modalBody: document.getElementById("modal-body"),
+    modalCloseBtn: document.getElementById("modal-close-btn"),
+    modalCloseFooterBtn: document.getElementById("modal-close-footer-btn"),
+    modalCopyBtn: document.getElementById("modal-copy-btn"),
+    modalGithubLink: document.getElementById("modal-github-link"),
+
+    toastBanner: document.getElementById("toast-banner")
+  };
+
+  /* ==========================================================================
+     Utilities
+     ========================================================================== */
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function loadCheckpoints() {
+    try {
+      const raw = localStorage.getItem("radar_checkpoints_v1");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveCheckpoints() {
+    try {
+      localStorage.setItem("radar_checkpoints_v1", JSON.stringify(state.checkpoints));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function getLanguageColor(language) {
+    if (!language) return "#94a3b8";
+    const primary = language.split("/")[0].trim();
+    return LANG_COLORS[primary] || "#94a3b8";
+  }
+
+  function getCategoryBadgeClass(category) {
+    if (category === "熱門 Top 3") return "badge-top3";
+    if (category === "竄紅黑馬") return "badge-darkhorse";
+    return "badge-sustained";
+  }
+
+  function formatCompactStars(num) {
+    if (num >= 10000) {
+      return `${(num / 10000).toFixed(1)}萬+`;
+    }
+    return num.toLocaleString("en-US");
+  }
+
+  function getOwnerAndRepo(fullName) {
+    if (fullName && fullName.includes("/")) {
+      const [owner, repo] = fullName.split("/");
+      return { owner, repo };
+    }
+    return { owner: "", repo: fullName || "" };
+  }
+
+  function getAvatarUrl(project) {
+    if (project.avatarUrl) return project.avatarUrl;
+    const { owner } = getOwnerAndRepo(project.name);
+    if (!owner) return "";
+    return `https://github.com/${encodeURIComponent(owner)}.png?size=96`;
+  }
+
+  function renderAvatarHtml(project, sizeClass = "h-10 w-10") {
+    const { owner, repo } = getOwnerAndRepo(project.name);
+    const initials = (owner || repo || "AI").slice(0, 2).toUpperCase();
+    const color = DOMAIN_COLORS[project.domain] || "#10b981";
+    const url = getAvatarUrl(project);
+
+    return `
+      <span class="repo-avatar ${sizeClass}" aria-hidden="true">
+        ${
+          url
+            ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(owner)} avatar" loading="lazy" decoding="async" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />`
+            : ""
+        }
+        <span class="repo-avatar-fallback" style="display: ${url ? "none" : "flex"}; color: ${color}; background-color: ${color}1c;">
+          ${escapeHtml(initials)}
+        </span>
+      </span>`;
+  }
+
+  let toastTimer = null;
+  function showToast(message) {
+    dom.toastBanner.textContent = message;
+    dom.toastBanner.classList.add("is-visible");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      dom.toastBanner.classList.remove("is-visible");
+    }, 2400);
+  }
+
+  /* ==========================================================================
+     Theme Management
+     ========================================================================== */
+  function initTheme() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem("radar_theme");
+    } catch {
+      saved = null;
+    }
+    const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+    applyTheme(saved || (prefersLight ? "light" : "dark"), false);
+  }
+
+  function applyTheme(theme, persist = true) {
+    state.theme = theme;
+    dom.root.setAttribute("data-theme", theme);
+    if (persist) {
+      try {
+        localStorage.setItem("radar_theme", theme);
+      } catch {
+        // ignore
+      }
+    }
+
+    if (theme === "dark") {
+      dom.themeLabel.textContent = "淺色";
+      dom.themeIcon.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path><path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path><path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>`;
+    } else {
+      dom.themeLabel.textContent = "深色";
+      dom.themeIcon.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>`;
+    }
+  }
+
+  /* ==========================================================================
+     Hero Overview, Spotlight Banner & Interactive SVG Charts
+     ========================================================================== */
+  function renderHeroStats() {
+    const total = PROJECTS.length;
+    const totalStars = PROJECTS.reduce((sum, p) => sum + (typeof p.stars === "number" ? p.stars : 0), 0);
+    const top3Count = PROJECTS.filter((p) => p.category === "熱門 Top 3").length;
+    const darkHorseCount = PROJECTS.filter((p) => p.category === "竄紅黑馬").length;
+    const sustainedCount = PROJECTS.filter((p) => p.category === "高熱延續").length;
+    const todayCount = PROJECTS.filter((p) => p.addedDate === META.lastUpdated).length;
+
+    dom.metaLastUpdated.textContent = META.lastUpdated;
+    dom.kpiTotalProjects.textContent = String(total);
+    dom.kpiTotalStars.textContent = formatCompactStars(totalStars);
+    dom.kpiCatRatio.textContent = `${top3Count} / ${darkHorseCount}`;
+    dom.kpiSustainedNote.textContent = `高熱延續 ${sustainedCount} 項`;
+    dom.kpiTodayCount.textContent = String(todayCount);
+    if (dom.kpiTodayDate) dom.kpiTodayDate.textContent = `${META.lastUpdated} 精選`;
+    if (dom.spotlightDateLabel) dom.spotlightDateLabel.textContent = META.lastUpdated;
+
+    renderHeroDomainChart();
+    renderHeroStarsChart();
+    renderSpotlightStrip();
+    updateHeroChartTabs();
+  }
+
+  function renderSpotlightStrip() {
+    if (!dom.spotlightGrid) return;
+
+    let picks = PROJECTS.filter((p) => p.addedDate === META.lastUpdated);
+    if (picks.length < 4) {
+      const sorted = [...PROJECTS].sort(
+        (a, b) =>
+          String(b.addedDate).localeCompare(String(a.addedDate)) ||
+          (b.dailyStars || 0) - (a.dailyStars || 0) ||
+          (b.heatScore || 0) - (a.heatScore || 0)
+      );
+      picks = sorted.slice(0, 4);
+    } else {
+      picks = picks.slice(0, 4);
+    }
+
+    dom.spotlightGrid.innerHTML = picks
+      .map((p, idx) => {
+        const { owner, repo } = getOwnerAndRepo(p.name);
+        const domainColor = DOMAIN_COLORS[p.domain] || "#10b981";
+        const catClass = getCategoryBadgeClass(p.category);
+        const surgePill = p.dailyStars
+          ? `<span class="badge-surge font-mono-num rounded-md px-1.5 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
+          : `<span class="badge-domain rounded-md px-1.5 py-0.5 text-[11px] font-medium">${escapeHtml(p.domain)}</span>`;
+
+        return `
+          <article
+            class="spotlight-card animate-fade-rise flex flex-col justify-between rounded-2xl cursor-pointer"
+            style="animation-delay: ${idx * 45}ms;"
+            data-spotlight-open="${escapeHtml(p.id)}"
+            tabindex="0"
+            role="button"
+            aria-label="展開 ${escapeHtml(p.name)} 詳情"
+          >
+            <div>
+              <div class="spotlight-accent-bar" style="background-color: ${domainColor};"></div>
+              <div class="p-4">
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    ${renderAvatarHtml(p, "h-10 w-10")}
+                    <div class="min-w-0">
+                      <div class="truncate text-[11px] font-medium text-muted">${escapeHtml(owner)}</div>
+                      <h3 class="truncate text-sm font-bold text-main">${escapeHtml(repo)}</h3>
+                    </div>
+                  </div>
+                  <span class="${catClass} shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold">${escapeHtml(p.category)}</span>
+                </div>
+
+                <p class="clamp-2 mt-3 text-xs leading-relaxed text-sub">${escapeHtml(p.coreFunction)}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 border-t border-hairline px-4 py-2.5 text-xs">
+              <span class="font-mono-num inline-flex items-center gap-1 font-bold text-main">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="color: var(--accent-amber);" aria-hidden="true">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                <span>${escapeHtml(p.starsDisplay)}</span>
+              </span>
+              ${surgePill}
+            </div>
+          </article>`;
+      })
+      .join("");
+
+    dom.spotlightGrid.querySelectorAll("[data-spotlight-open]").forEach((card) => {
+      const id = card.getAttribute("data-spotlight-open");
+      card.addEventListener("click", () => openModal(id));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openModal(id);
+        }
+      });
+    });
+  }
+
+  function renderHeroDomainChart() {
+    const counts = META.domains.map((domain) => ({
+      domain,
+      count: PROJECTS.filter((p) => p.domain === domain).length,
+      color: DOMAIN_COLORS[domain] || "#10b981"
+    })).sort((a, b) => b.count - a.count);
+
+    const total = PROJECTS.length || 1;
+    const radius = 64;
+    const circumference = 2 * Math.PI * radius;
+    let offset = 0;
+
+    const slices = counts
+      .filter((d) => d.count > 0)
+      .map((item) => {
+        const segment = (item.count / total) * circumference;
+        const gap = 3;
+        const dash = Math.max(0, segment - gap);
+        const isActive = state.domain === item.domain;
+        const isDimmed = state.domain !== "全部領域" && !isActive;
+        const svgSlice = `
+          <circle
+            cx="88" cy="88" r="${radius}"
+            fill="none"
+            stroke="${item.color}"
+            stroke-width="${isActive ? 22 : 18}"
+            stroke-dasharray="${dash.toFixed(2)} ${(circumference - dash).toFixed(2)}"
+            stroke-dashoffset="${(-offset).toFixed(2)}"
+            opacity="${isDimmed ? 0.3 : 1}"
+            style="cursor: pointer; transition: all 0.25s ease;"
+            data-domain-slice="${escapeHtml(item.domain)}"
+          >
+            <title>${escapeHtml(item.domain)}：${item.count} 個專案（${Math.round((item.count / total) * 100)}%）</title>
+          </circle>`;
+        offset += segment;
+        return svgSlice;
+      })
+      .join("");
+
+    const centerValue =
+      state.domain === "全部領域"
+        ? total
+        : PROJECTS.filter((p) => p.domain === state.domain).length;
+    const centerLabel = state.domain === "全部領域" ? "總專案" : state.domain;
+
+    dom.domainDonutSvg.innerHTML = `
+      <svg viewBox="0 0 176 176" class="h-full w-full" role="img" aria-label="AI 領域專案分佈圓環圖">
+        <circle cx="88" cy="88" r="${radius}" fill="none" stroke="var(--chart-track)" stroke-width="18"></circle>
+        <g transform="rotate(-90 88 88)">
+          ${slices}
+        </g>
+        <text x="88" y="84" text-anchor="middle" fill="var(--text-primary)" font-size="26" font-weight="800" class="font-mono-num">${centerValue}</text>
+        <text x="88" y="105" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600">${escapeHtml(centerLabel)}</text>
+      </svg>
+    `;
+
+    dom.domainLegendList.innerHTML = counts
+      .map((item) => {
+        const pct = Math.round((item.count / total) * 100);
+        const activeClass = state.domain === item.domain ? "is-active" : "";
+        return `
+          <button
+            type="button"
+            data-domain-legend="${escapeHtml(item.domain)}"
+            class="chart-legend-row ${activeClass} flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs"
+          >
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background-color: ${item.color};"></span>
+              <span class="truncate font-medium text-main">${escapeHtml(item.domain)}</span>
+            </span>
+            <span class="font-mono-num flex shrink-0 items-center gap-2 text-muted">
+              <span class="font-semibold text-main">${item.count}</span>
+              <span class="w-8 text-right">${pct}%</span>
+            </span>
+          </button>`;
+      })
+      .join("");
+
+    dom.chartActiveHint.textContent =
+      state.domain === "全部領域"
+        ? `顯示全部 ${META.domains.length} 個領域`
+        : `目前篩選領域：${state.domain}（再次點擊取消）`;
+
+    dom.domainDonutSvg.querySelectorAll("[data-domain-slice]").forEach((el) => {
+      el.addEventListener("click", () => toggleDomainFromChart(el.getAttribute("data-domain-slice")));
+    });
+    dom.domainLegendList.querySelectorAll("[data-domain-legend]").forEach((el) => {
+      el.addEventListener("click", () => toggleDomainFromChart(el.getAttribute("data-domain-legend")));
+    });
+  }
+
+  function renderHeroStarsChart() {
+    const top6 = PROJECTS.filter((p) => typeof p.stars === "number")
+      .sort((a, b) => b.stars - a.stars)
+      .slice(0, 6);
+    const maxStars = top6[0]?.stars || 1;
+
+    dom.starsBarSvg.innerHTML = `
+      <div class="space-y-2.5">
+        ${top6
+          .map((p) => {
+            const pct = Math.max(12, Math.round((p.stars / maxStars) * 100));
+            const color = DOMAIN_COLORS[p.domain] || "#10b981";
+            return `
+              <button
+                type="button"
+                data-open-modal="${escapeHtml(p.id)}"
+                class="chart-legend-row block w-full rounded-lg px-2 py-1.5 text-left"
+              >
+                <div class="mb-1 flex items-center justify-between gap-2 text-xs">
+                  <span class="flex min-w-0 items-center gap-2">
+                    ${renderAvatarHtml(p, "h-5 w-5 rounded-md")}
+                    <span class="truncate font-semibold text-main">${escapeHtml(p.name)}</span>
+                  </span>
+                  <span class="font-mono-num shrink-0 text-sub">★ ${escapeHtml(p.starsDisplay)}</span>
+                </div>
+                <div class="heat-track h-2 w-full">
+                  <div class="h-full rounded-full" style="width: ${pct}%; background-color: ${color};"></div>
+                </div>
+              </button>`;
+          })
+          .join("")}
+      </div>
+    `;
+
+    dom.starsBarSvg.querySelectorAll("[data-open-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
+    });
+  }
+
+  function updateHeroChartTabs() {
+    const isDomain = state.heroChartTab === "domain";
+    dom.heroChartDomain.classList.toggle("hidden", !isDomain);
+    dom.heroChartStars.classList.toggle("hidden", isDomain);
+
+    dom.chartTabDomain.setAttribute("aria-selected", String(isDomain));
+    dom.chartTabStars.setAttribute("aria-selected", String(!isDomain));
+
+    dom.chartTabDomain.style.backgroundColor = isDomain ? "var(--bg-surface)" : "transparent";
+    dom.chartTabDomain.style.color = isDomain ? "var(--text-primary)" : "var(--text-muted)";
+    dom.chartTabStars.style.backgroundColor = !isDomain ? "var(--bg-surface)" : "transparent";
+    dom.chartTabStars.style.color = !isDomain ? "var(--text-primary)" : "var(--text-muted)";
+  }
+
+  function toggleDomainFromChart(domain) {
+    state.domain = state.domain === domain ? "全部領域" : domain;
+    state.onlyToday = false;
+    renderAllProjectViews();
+    const wall = document.getElementById("radar-wall");
+    if (wall) {
+      wall.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  /* ==========================================================================
+     Filters, Search & Bento Project Grid
+     ========================================================================== */
+  function matchesSearch(project, query) {
+    if (!query) return true;
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    const haystack = [
+      project.name,
+      project.category,
+      project.language,
+      project.domain,
+      project.heatLabel,
+      project.sourceBadge,
+      project.coreFunction,
+      project.architecture,
+      project.valueAndUseCase,
+      ...(project.tags || []),
+      ...(project.fitKeywords || [])
+    ]
+      .join(" ")
+      .toLowerCase();
+    return q.split(/\s+/).every((token) => haystack.includes(token));
+  }
+
+  function getFilteredProjects() {
+    let list = PROJECTS.filter((p) => {
+      if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
+      if (state.category !== "全部" && p.category !== state.category) return false;
+      if (state.domain !== "全部領域" && p.domain !== state.domain) return false;
+      if (!matchesSearch(p, state.search)) return false;
+      return true;
+    });
+
+    if (state.sort === "stars-desc") {
+      list = [...list].sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1));
+    } else if (state.sort === "heat-desc") {
+      list = [...list].sort((a, b) => (b.heatScore ?? 0) - (a.heatScore ?? 0));
+    } else if (state.sort === "date-desc") {
+      list = [...list].sort((a, b) => String(b.addedDate).localeCompare(String(a.addedDate)));
+    }
+    return list;
+  }
+
+  function renderFilterControls() {
+    const categories = ["全部", ...META.categories];
+    dom.categoryFilters.innerHTML = categories
+      .map((cat) => {
+        const count = PROJECTS.filter((p) => {
+          if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
+          if (state.domain !== "全部領域" && p.domain !== state.domain) return false;
+          if (!matchesSearch(p, state.search)) return false;
+          return cat === "全部" ? true : p.category === cat;
+        }).length;
+        const active = state.category === cat ? "is-active" : "";
+        return `
+          <button
+            type="button"
+            data-category="${escapeHtml(cat)}"
+            class="filter-tab ${active} inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm"
+          >
+            <span>${escapeHtml(cat)}</span>
+            <span class="font-mono-num text-[11px] opacity-80">${count}</span>
+          </button>`;
+      })
+      .join("");
+
+    const domains = ["全部領域", ...META.domains];
+    dom.domainFilters.innerHTML = domains
+      .map((domName) => {
+        const count = PROJECTS.filter((p) => {
+          if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
+          if (state.category !== "全部" && p.category !== state.category) return false;
+          if (!matchesSearch(p, state.search)) return false;
+          return domName === "全部領域" ? true : p.domain === domName;
+        }).length;
+        const active = state.domain === domName ? "is-active" : "";
+        const dotColor = DOMAIN_COLORS[domName];
+        const dotHtml = dotColor
+          ? `<span class="h-2 w-2 rounded-full" style="background-color: ${dotColor};"></span>`
+          : "";
+        return `
+          <button
+            type="button"
+            data-domain="${escapeHtml(domName)}"
+            class="domain-chip ${active} inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs"
+          >
+            ${dotHtml}
+            <span>${escapeHtml(domName)}</span>
+            <span class="font-mono-num text-[11px] opacity-75">${count}</span>
+          </button>`;
+      })
+      .join("");
+
+    dom.categoryFilters.querySelectorAll("[data-category]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.category = btn.getAttribute("data-category");
+        renderAllProjectViews();
+      });
+    });
+
+    dom.domainFilters.querySelectorAll("[data-domain]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.domain = btn.getAttribute("data-domain");
+        renderAllProjectViews();
+      });
+    });
+
+    dom.btnJumpToday.textContent = state.onlyToday
+      ? `已篩選 ${META.lastUpdated} 焦點（點擊顯示全部）`
+      : `僅看 ${META.lastUpdated} 最新焦點`;
+    dom.btnJumpToday.classList.toggle("is-active", state.onlyToday);
+    dom.clearSearchBtn.classList.toggle("hidden", !state.search);
+  }
+
+  function renderProjectGrid() {
+    const filtered = getFilteredProjects();
+    dom.resultCounter.textContent = `顯示 ${filtered.length} / ${PROJECTS.length} 個專案${
+      state.onlyToday ? `（僅 ${META.lastUpdated} 焦點）` : ""
+    }`;
+
+    if (filtered.length === 0) {
+      dom.projectGrid.innerHTML = "";
+      dom.emptyState.classList.remove("hidden");
+      if (state.category === "高熱延續" && !state.search && state.domain === "全部領域") {
+        dom.emptyStateTitle.textContent = "目前尚未收錄「高熱延續」分類專案";
+        dom.emptyStateDesc.innerHTML =
+          '當每日 GitHub Actions 排程偵測到已收錄專案持續成長或手動新增時，將會自動歸類至「高熱延續」並呈現於此。';
+      } else {
+        dom.emptyStateTitle.textContent = "沒有符合目前篩選條件的專案";
+        dom.emptyStateDesc.textContent = "試著放寬關鍵字、切換其他分類或點擊下方按鈕恢復完整清單。";
+      }
+      return;
+    }
+
+    dom.emptyState.classList.add("hidden");
+
+    dom.projectGrid.innerHTML = filtered
+      .map((p, idx) => {
+        const { owner, repo } = getOwnerAndRepo(p.name);
+        const langColor = getLanguageColor(p.language);
+        const catClass = getCategoryBadgeClass(p.category);
+        const isToday = p.addedDate === META.lastUpdated;
+        const heatFillClass = p.heatScore >= 90 ? "heat-fill-high" : "heat-fill-mid";
+        const delayMs = Math.min(idx * 25, 220);
+
+        const dailyBadge = p.dailyStars
+          ? `<span class="badge-surge font-mono-num rounded-md px-2 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
+          : "";
+
+        return `
+          <article
+            class="surface-card surface-card-interactive animate-fade-rise flex flex-col justify-between rounded-2xl p-5"
+            style="animation-delay: ${delayMs}ms;"
+            data-project-id="${escapeHtml(p.id)}"
+          >
+            <div>
+              <!-- Badges Row -->
+              <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="${catClass} rounded-md px-2 py-0.5 text-[11px] font-semibold">${escapeHtml(p.category)}</span>
+                  <span class="badge-domain rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(p.domain)}</span>
+                </div>
+                <span class="${isToday ? "badge-focus" : "text-muted"} rounded-md px-2 py-0.5 text-[11px] font-medium">
+                  ${escapeHtml(p.sourceBadge)}
+                </span>
+              </div>
+
+              <!-- Avatar + Title + Language -->
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex min-w-0 items-center gap-3">
+                  ${renderAvatarHtml(p, "h-10 w-10")}
+                  <div class="min-w-0">
+                    ${owner ? `<div class="truncate text-[11px] font-medium text-muted">${escapeHtml(owner)}</div>` : ""}
+                    <h3 class="truncate text-base font-bold leading-snug text-main">
+                      <button
+                        type="button"
+                        data-open-modal="${escapeHtml(p.id)}"
+                        class="text-left hover:underline focus:outline-none"
+                      >${escapeHtml(repo)}</button>
+                    </h3>
+                  </div>
+                </div>
+                <span class="surface-subtle inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium text-sub">
+                  <span class="h-2 w-2 rounded-full" style="background-color: ${langColor};"></span>
+                  <span>${escapeHtml(p.language)}</span>
+                </span>
+              </div>
+
+              <!-- Star & Heat Visual Meter -->
+              <div class="surface-subtle mt-4 rounded-xl px-3.5 py-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono-num inline-flex items-center gap-1 text-sm font-bold text-main">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color: var(--accent-amber);" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                      </svg>
+                      <span>${escapeHtml(p.starsDisplay)}</span>
+                    </span>
+                    ${dailyBadge}
+                  </div>
+                  <span class="font-mono-num text-[11px] font-medium text-muted">熱度 ${p.heatScore}</span>
+                </div>
+                <div class="heat-track mt-2 h-1.5 w-full" aria-label="熱度指數 ${p.heatScore} / 100">
+                  <div class="heat-fill ${heatFillClass}" style="width: ${p.heatScore}%;"></div>
+                </div>
+                <div class="mt-1.5 text-[11px] text-muted">${escapeHtml(p.heatLabel)}</div>
+              </div>
+
+              <!-- Structured Three-Part Summary -->
+              <div class="mt-4 space-y-3 text-[13px] leading-relaxed">
+                <div class="card-section-block" style="border-left-color: rgba(16, 185, 129, 0.45);">
+                  <div class="card-section-label">
+                    <span class="card-section-dot" style="background-color: var(--accent-primary);"></span>
+                    <span>核心功能</span>
+                  </div>
+                  <p class="text-main">${escapeHtml(p.coreFunction)}</p>
+                </div>
+
+                <div class="card-section-block" style="border-left-color: rgba(14, 165, 233, 0.45);">
+                  <div class="card-section-label">
+                    <span class="card-section-dot" style="background-color: var(--accent-sky);"></span>
+                    <span>實現原理與操作交互</span>
+                  </div>
+                  <p class="text-sub">${escapeHtml(p.architecture)}</p>
+                </div>
+
+                <div class="card-section-block" style="border-left-color: rgba(245, 158, 11, 0.45);">
+                  <div class="card-section-label">
+                    <span class="card-section-dot" style="background-color: var(--accent-amber);"></span>
+                    <span>核心價值與適用場景</span>
+                  </div>
+                  <p class="text-sub">${escapeHtml(p.valueAndUseCase)}</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Footer Actions -->
+            <div class="mt-5 flex items-center justify-between gap-2 border-t border-hairline pt-3.5">
+              <button
+                type="button"
+                data-open-modal="${escapeHtml(p.id)}"
+                class="btn-secondary flex-1 rounded-xl px-3 py-2 text-xs font-semibold"
+              >
+                展開詳情與檢查點
+              </button>
+              <a
+                href="${escapeHtml(p.url)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-ghost inline-flex items-center gap-1 rounded-xl border border-hairline px-3 py-2 text-xs font-semibold"
+                aria-label="在 GitHub 開啟 ${escapeHtml(p.name)}"
+              >
+                <span>GitHub</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7 17 17 7"></path>
+                  <path d="M7 7h10v10"></path>
+                </svg>
+              </a>
+            </div>
+          </article>`;
+      })
+      .join("");
+
+    dom.projectGrid.querySelectorAll("[data-open-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
+    });
+  }
+
+  function renderAllProjectViews() {
+    renderHeroDomainChart();
+    renderFilterControls();
+    renderProjectGrid();
+  }
+
+  /* ==========================================================================
+     Detail Modal & Persisted Adoption Checkpoints
+     ========================================================================== */
+  function openModal(projectId) {
+    const project = PROJECTS.find((p) => p.id === projectId);
+    if (!project) return;
+
+    state.activeModalProjectId = projectId;
+    const catClass = getCategoryBadgeClass(project.category);
+    const langColor = getLanguageColor(project.language);
+
+    if (dom.modalAvatar) {
+      dom.modalAvatar.innerHTML = renderAvatarHtml(project, "h-12 w-12");
+    }
+
+    dom.modalBadges.innerHTML = `
+      <span class="${catClass} rounded-md px-2.5 py-0.5 text-xs font-semibold">${escapeHtml(project.category)}</span>
+      <span class="badge-domain rounded-md px-2.5 py-0.5 text-xs font-medium">${escapeHtml(project.domain)}</span>
+      <span class="surface-subtle inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium text-sub">
+        <span class="h-2 w-2 rounded-full" style="background-color: ${langColor};"></span>
+        <span>${escapeHtml(project.language)}</span>
+      </span>
+      <span class="badge-focus rounded-md px-2.5 py-0.5 text-xs font-medium">${escapeHtml(project.sourceBadge)}</span>
+    `;
+
+    dom.modalTitle.textContent = project.name;
+    dom.modalHeatLine.textContent = `${project.heatLabel} · 收錄日期 ${project.addedDate} · 熱度指數 ${project.heatScore}/100`;
+    dom.modalGithubLink.href = project.url;
+
+    renderModalBody(project);
+
+    dom.modal.classList.add("is-open");
+    dom.modal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+    dom.modalCloseBtn.focus();
+  }
+
+  function renderModalBody(project) {
+    const checkedMap = state.checkpoints[project.id] || {};
+    const checkpoints = project.adoptionCheckpoints || [];
+    const doneCount = checkpoints.filter((_, i) => Boolean(checkedMap[i])).length;
+
+    const dimBarsHtml = DIMENSIONS.map((dim) => {
+      const score = (project.fitDimensions && project.fitDimensions[dim.key]) || 0;
+      const pct = Math.min(100, Math.round((score / 10) * 100));
+      return `
+        <div>
+          <div class="mb-1 flex items-center justify-between text-xs">
+            <span class="text-sub">${escapeHtml(dim.shortLabel)}</span>
+            <span class="font-mono-num font-semibold text-main">${score} / 10</span>
+          </div>
+          <div class="heat-track h-1.5 w-full">
+            <div class="h-full rounded-full" style="width: ${pct}%; background-color: ${score >= 8 ? "var(--accent-primary)" : "var(--accent-sky)"};"></div>
+          </div>
+        </div>`;
+    }).join("");
+
+    const checkpointsHtml = checkpoints
+      .map((item, idx) => {
+        const isChecked = Boolean(checkedMap[idx]);
+        return `
+          <label class="checkpoint-item ${isChecked ? "is-checked" : ""} flex cursor-pointer items-start gap-3 rounded-xl px-3.5 py-3 text-sm">
+            <input
+              type="checkbox"
+              data-checkpoint-idx="${idx}"
+              ${isChecked ? "checked" : ""}
+              class="mt-0.5 h-4 w-4 shrink-0 accent-emerald-500"
+            />
+            <span class="checkpoint-text text-main leading-relaxed">${escapeHtml(item)}</span>
+          </label>`;
+      })
+      .join("");
+
+    const tagsHtml = (project.tags || [])
+      .map(
+        (tag) =>
+          `<span class="surface-subtle rounded-md px-2.5 py-1 text-xs font-medium text-sub">#${escapeHtml(tag)}</span>`
+      )
+      .join("");
+
+    dom.modalBody.innerHTML = `
+      <div class="grid grid-cols-1 gap-4">
+        <div class="surface-subtle rounded-xl p-4">
+          <div class="card-section-label">
+            <span class="card-section-dot" style="background-color: var(--accent-primary);"></span>
+            <span>核心功能</span>
+          </div>
+          <p class="mt-1 text-sm leading-relaxed text-main">${escapeHtml(project.coreFunction)}</p>
+        </div>
+
+        <div class="surface-subtle rounded-xl p-4">
+          <div class="card-section-label">
+            <span class="card-section-dot" style="background-color: var(--accent-sky);"></span>
+            <span>實現原理與操作交互方式</span>
+          </div>
+          <p class="mt-1 text-sm leading-relaxed text-main">${escapeHtml(project.architecture)}</p>
+        </div>
+
+        <div class="surface-subtle rounded-xl p-4">
+          <div class="card-section-label">
+            <span class="card-section-dot" style="background-color: var(--accent-amber);"></span>
+            <span>核心價值與適用場景</span>
+          </div>
+          <p class="mt-1 text-sm leading-relaxed text-main">${escapeHtml(project.valueAndUseCase)}</p>
+        </div>
+      </div>
+
+      <div class="surface-elevated rounded-xl p-4">
+        <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent-primary-text);">建議的第一步（PoC 切入點）</div>
+        <p class="mt-1.5 text-sm leading-relaxed text-main">${escapeHtml(project.firstStep)}</p>
+      </div>
+
+      <div>
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-main">導入評估檢查點（可勾選追蹤）</h3>
+          <span id="modal-checkpoint-progress" class="font-mono-num text-xs font-semibold" style="color: var(--accent-primary-text);">
+            已完成 ${doneCount} / ${checkpoints.length} 項
+          </span>
+        </div>
+        <div class="space-y-2">${checkpointsHtml}</div>
+      </div>
+
+      <div>
+        <h3 class="mb-3 text-sm font-bold text-main">能力維度側寫</h3>
+        <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">${dimBarsHtml}</div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 pt-1">${tagsHtml}</div>
+    `;
+
+    dom.modalBody.querySelectorAll("[data-checkpoint-idx]").forEach((checkbox) => {
+      checkbox.addEventListener("change", (e) => {
+        const idx = Number(e.target.getAttribute("data-checkpoint-idx"));
+        if (!state.checkpoints[project.id]) state.checkpoints[project.id] = {};
+        state.checkpoints[project.id][idx] = e.target.checked;
+        saveCheckpoints();
+        renderModalBody(project);
+      });
+    });
+  }
+
+  function closeModal() {
+    if (!state.activeModalProjectId) return;
+    state.activeModalProjectId = null;
+    dom.modal.classList.remove("is-open");
+    dom.modal.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  }
+
+  /* ==========================================================================
+     Interactive Project Fit Analyzer Engine + 7-Axis SVG Radar Chart
+     ========================================================================== */
+  function initAnalyzerControls() {
+    dom.presetButtons.innerHTML = ANALYZER_PRESETS.map((preset) => {
+      const selected = preset.id === state.selectedPresetId ? "is-selected" : "";
+      return `
+        <button
+          type="button"
+          data-preset-id="${escapeHtml(preset.id)}"
+          class="preset-btn ${selected} rounded-xl px-3.5 py-2 text-xs sm:text-sm"
+        >
+          ${escapeHtml(preset.label)}
+        </button>`;
+    }).join("");
+
+    dom.presetButtons.querySelectorAll("[data-preset-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = ANALYZER_PRESETS.find((p) => p.id === btn.getAttribute("data-preset-id"));
+        if (!preset) return;
+        state.selectedPresetId = preset.id;
+        dom.projectDescInput.value = preset.description;
+        updatePresetStyles();
+        dom.analyzerModeBadge.textContent = `範例模式：${preset.label}`;
+        runFitAnalysis();
+      });
+    });
+
+    renderBoostChips();
+
+    const defaultPreset = ANALYZER_PRESETS[0];
+    dom.projectDescInput.value = defaultPreset.description;
+    runFitAnalysis();
+  }
+
+  function updatePresetStyles() {
+    dom.presetButtons.querySelectorAll("[data-preset-id]").forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.getAttribute("data-preset-id") === state.selectedPresetId);
+    });
+  }
+
+  function renderBoostChips() {
+    dom.dimensionBoostChips.innerHTML = DIMENSIONS.map((dim) => {
+      const isBoosted = state.boostedDimensions.has(dim.key);
+      return `
+        <button
+          type="button"
+          data-boost-dim="${escapeHtml(dim.key)}"
+          class="domain-chip ${isBoosted ? "is-active" : ""} rounded-lg px-3 py-1.5 text-xs"
+        >
+          <span>${isBoosted ? "★ " : "+ "}${escapeHtml(dim.shortLabel)}</span>
+        </button>`;
+    }).join("");
+
+    dom.clearBoostBtn.classList.toggle("hidden", state.boostedDimensions.size === 0);
+
+    dom.dimensionBoostChips.querySelectorAll("[data-boost-dim]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-boost-dim");
+        if (state.boostedDimensions.has(key)) {
+          state.boostedDimensions.delete(key);
+        } else {
+          state.boostedDimensions.add(key);
+        }
+        renderBoostChips();
+        runFitAnalysis();
+      });
+    });
+  }
+
+  function analyzeProjectText(rawText) {
+    const text = (rawText || "").trim();
+    const lower = text.toLowerCase();
+
+    const dimScores = {};
+    const allMatchedKeywords = new Set();
+
+    DIMENSIONS.forEach((dim) => {
+      const hits = [];
+      dim.keywords.forEach((kw) => {
+        const kwLower = kw.toLowerCase();
+        if (lower.includes(kwLower)) {
+          hits.push(kw);
+          allMatchedKeywords.add(kw);
+        }
+      });
+
+      const boostBonus = state.boostedDimensions.has(dim.key) ? 38 : 0;
+      const keywordSignal = Math.min(82, hits.length * 18 + (hits.length > 0 ? 14 : 0));
+      dimScores[dim.key] = Math.min(100, keywordSignal + boostBonus);
+    });
+
+    const totalDimSignal = Object.values(dimScores).reduce((a, b) => a + b, 0);
+
+    const effectiveDims = { ...dimScores };
+    if (totalDimSignal === 0) {
+      effectiveDims.multiAgent = 65;
+      effectiveDims.contextToken = 60;
+      effectiveDims.docsReport = 55;
+      effectiveDims.securityCompliance = 50;
+      effectiveDims.frontendUi = 45;
+      effectiveDims.localInference = 40;
+      effectiveDims.videoMarketing = 35;
+    }
+
+    const sumWeights = Object.values(effectiveDims).reduce((a, b) => a + b, 0) || 1;
+
+    const ranked = PROJECTS.map((project) => {
+      let weightedAlign = 0;
+      const strongDims = [];
+
+      DIMENSIONS.forEach((dim) => {
+        const userWeight = effectiveDims[dim.key] / sumWeights;
+        const projCap = ((project.fitDimensions && project.fitDimensions[dim.key]) || 0) / 10;
+        weightedAlign += userWeight * projCap;
+
+        if (effectiveDims[dim.key] >= 25 && projCap >= 0.7) {
+          strongDims.push({
+            key: dim.key,
+            label: dim.shortLabel,
+            projScore: Math.round(projCap * 10),
+            userScore: effectiveDims[dim.key]
+          });
+        }
+      });
+
+      const directHits = [];
+      (project.fitKeywords || []).forEach((kw) => {
+        if (lower.includes(kw.toLowerCase())) {
+          directHits.push(kw);
+        }
+      });
+      if (lower.includes(project.domain.toLowerCase())) {
+        directHits.push(project.domain);
+      }
+
+      const alignComponent = weightedAlign * 72;
+      const directBonus = Math.min(20, directHits.length * 4.2);
+      const maturityBonus = ((project.heatScore || 75) / 100) * 8;
+      const finalScore = Math.max(38, Math.min(99, Math.round(alignComponent + directBonus + maturityBonus)));
+
+      strongDims.sort((a, b) => b.userScore * b.projScore - a.userScore * a.projScore);
+
+      const matchedDimLabels = strongDims.slice(0, 3).map((d) => d.label);
+      const uniqueDirectHits = [...new Set(directHits)].slice(0, 4);
+
+      let tailoredWhy = project.whyFitSummary;
+      if (matchedDimLabels.length > 0) {
+        const kwText =
+          uniqueDirectHits.length > 0
+            ? `（命中關鍵需求：${uniqueDirectHits.join("、")}）`
+            : "";
+        tailoredWhy = `高度契合你的「${matchedDimLabels.join(" + ")}」需求${kwText}。${project.whyFitSummary}`;
+      }
+
+      return {
+        project,
+        score: finalScore,
+        strongDims: strongDims.slice(0, 3),
+        directHits: uniqueDirectHits,
+        tailoredWhy
+      };
+    }).sort((a, b) => b.score - a.score || (b.project.heatScore || 0) - (a.project.heatScore || 0));
+
+    return {
+      isEmptyInput: text.length === 0 && state.boostedDimensions.size === 0,
+      dimScores: effectiveDims,
+      allMatchedKeywords: [...allMatchedKeywords].slice(0, 14),
+      top5: ranked.slice(0, 5)
+    };
+  }
+
+  function runFitAnalysis() {
+    const text = dom.projectDescInput.value;
+    const analysis = analyzeProjectText(text);
+
+    if (analysis.isEmptyInput) {
+      dom.analyzerMatchedCount.textContent = "請輸入專案描述或點選上方快速範例，目前顯示通用推薦基準。";
+    } else if (analysis.allMatchedKeywords.length > 0) {
+      dom.analyzerMatchedCount.textContent = `已偵測 ${analysis.allMatchedKeywords.length} 組關鍵需求詞彙並完成全部 ${PROJECTS.length} 個專案評分`;
+    } else {
+      dom.analyzerMatchedCount.textContent = `已依據加權維度與綜合能力完成全部 ${PROJECTS.length} 個專案評分`;
+    }
+
+    renderAnalyzerDimChart(analysis);
+    renderAnalyzerTop5Chart(analysis.top5);
+    renderAnalyzerTop5List(analysis.top5);
+  }
+
+  function renderAnalyzerDimChart(analysis) {
+    const cx = 165;
+    const cy = 128;
+    const maxR = 82;
+    const n = DIMENSIONS.length || 7;
+    const rings = [0.25, 0.5, 0.75, 1];
+
+    const pointAt = (idx, ratio) => {
+      const angle = (Math.PI * 2 * idx) / n - Math.PI / 2;
+      return {
+        x: cx + Math.cos(angle) * maxR * ratio,
+        y: cy + Math.sin(angle) * maxR * ratio
+      };
+    };
+
+    const gridPolygons = rings
+      .map((r) => {
+        const pts = DIMENSIONS.map((_, i) => {
+          const p = pointAt(i, r);
+          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        }).join(" ");
+        return `<polygon points="${pts}" fill="none" stroke="var(--chart-grid)" stroke-width="1"></polygon>`;
+      })
+      .join("");
+
+    const axisLines = DIMENSIONS.map((_, i) => {
+      const p = pointAt(i, 1);
+      return `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1"></line>`;
+    }).join("");
+
+    const dataPts = DIMENSIONS.map((dim, i) => {
+      const val = Math.max(12, analysis.dimScores[dim.key] || 0) / 100;
+      return pointAt(i, val);
+    });
+    const dataPolygon = dataPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+    const dataDots = dataPts
+      .map(
+        (p, i) =>
+          `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="var(--radar-stroke)" stroke="var(--bg-surface)" stroke-width="1.5"><title>${escapeHtml(DIMENSIONS[i].label)}：${analysis.dimScores[DIMENSIONS[i].key] || 0}</title></circle>`
+      )
+      .join("");
+
+    const axisLabels = DIMENSIONS.map((dim, i) => {
+      const p = pointAt(i, 1.24);
+      const anchor = Math.abs(p.x - cx) < 12 ? "middle" : p.x > cx ? "start" : "end";
+      const score = analysis.dimScores[dim.key] || 0;
+      return `
+        <text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="var(--text-secondary)" font-size="10.5" font-weight="600">
+          ${escapeHtml(dim.shortLabel)} <tspan fill="var(--text-primary)" class="font-mono-num">${score}</tspan>
+        </text>`;
+    }).join("");
+
+    const orderedScores = DIMENSIONS.map((dim) => ({
+      ...dim,
+      score: analysis.dimScores[dim.key] || 0,
+      boosted: state.boostedDimensions.has(dim.key)
+    })).sort((a, b) => b.score - a.score);
+
+    dom.analyzerDimChart.innerHTML = `
+      <div class="grid grid-cols-1 items-center gap-3 sm:grid-cols-12">
+        <div class="sm:col-span-7">
+          <svg viewBox="0 0 330 256" class="mx-auto w-full max-w-[330px]" role="img" aria-label="七維專案需求雷達圖">
+            ${gridPolygons}
+            ${axisLines}
+            <polygon points="${dataPolygon}" fill="var(--radar-fill)" stroke="var(--radar-stroke)" stroke-width="2" stroke-linejoin="round"></polygon>
+            ${dataDots}
+            ${axisLabels}
+          </svg>
+        </div>
+        <div class="space-y-1.5 sm:col-span-5">
+          ${orderedScores
+            .map((d) => {
+              const barColor = d.score >= 60 ? "var(--accent-primary)" : d.score >= 30 ? "var(--accent-sky)" : "var(--text-muted)";
+              return `
+                <div>
+                  <div class="mb-0.5 flex items-center justify-between text-[11px]">
+                    <span class="truncate font-medium text-main">${escapeHtml(d.shortLabel)}${d.boosted ? " ★" : ""}</span>
+                    <span class="font-mono-num font-semibold text-sub">${d.score}</span>
+                  </div>
+                  <div class="heat-track h-1.5 w-full">
+                    <div class="h-full rounded-full" style="width: ${Math.max(4, d.score)}%; background-color: ${barColor};"></div>
+                  </div>
+                </div>`;
+            })
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    if (analysis.allMatchedKeywords.length > 0) {
+      dom.analyzerKeywordHits.innerHTML =
+        `<span class="mr-1 text-[11px] font-semibold text-muted self-center">命中訊號：</span>` +
+        analysis.allMatchedKeywords
+          .map(
+            (kw) =>
+              `<span class="badge-focus rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(kw)}</span>`
+          )
+          .join("");
+    } else {
+      dom.analyzerKeywordHits.innerHTML = `<span class="text-xs text-muted">提示：輸入包含「資安、影片、Token、本機、圖表、爬蟲、會議、多代理」等關鍵詞可獲得更精準的權重解析。</span>`;
+    }
+  }
+
+  function renderAnalyzerTop5Chart(top5) {
+    const barHeight = 28;
+    const rowGap = 16;
+    const topPad = 8;
+    const svgHeight = topPad + top5.length * (barHeight + rowGap);
+
+    const rowsSvg = top5
+      .map((item, idx) => {
+        const y = topPad + idx * (barHeight + rowGap);
+        const widthPct = Math.max(18, item.score);
+        const color = idx === 0 ? "#10b981" : idx === 1 ? "#14b8a6" : idx === 2 ? "#0ea5e9" : "#f59e0b";
+
+        return `
+          <g class="cursor-pointer" data-open-modal="${escapeHtml(item.project.id)}">
+            <text x="0" y="${y + 11}" fill="var(--text-primary)" font-size="12" font-weight="600">
+              #${idx + 1} ${escapeHtml(item.project.name)}
+            </text>
+            <text x="420" y="${y + 11}" text-anchor="end" fill="var(--text-primary)" font-size="12" font-weight="700" class="font-mono-num">
+              ${item.score}%
+            </text>
+            <rect x="0" y="${y + 18}" width="420" height="8" rx="4" fill="var(--chart-track)"></rect>
+            <rect x="0" y="${y + 18}" width="${(420 * widthPct) / 100}" height="8" rx="4" fill="${color}"></rect>
+          </g>`;
+      })
+      .join("");
+
+    dom.analyzerTop5Chart.innerHTML = `
+      <svg viewBox="0 0 420 ${svgHeight}" class="w-full h-auto" role="img" aria-label="Top 5 專案推薦適配度條形圖">
+        ${rowsSvg}
+      </svg>
+    `;
+
+    dom.analyzerTop5Chart.querySelectorAll("[data-open-modal]").forEach((el) => {
+      el.addEventListener("click", () => openModal(el.getAttribute("data-open-modal")));
+    });
+  }
+
+  function renderAnalyzerTop5List(top5) {
+    dom.analyzerTop5List.innerHTML = top5
+      .map((item, idx) => {
+        const p = item.project;
+        const catClass = getCategoryBadgeClass(p.category);
+        const dimPills = item.strongDims
+          .map(
+            (d) =>
+              `<span class="badge-focus rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(d.label)}</span>`
+          )
+          .join("");
+
+        return `
+          <div class="surface-elevated animate-fade-rise rounded-xl p-5" style="animation-delay: ${idx * 40}ms;">
+            <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+              <div class="flex min-w-0 items-start gap-3">
+                ${renderAvatarHtml(p, "h-11 w-11")}
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono-num inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold text-white" style="background-color: ${idx === 0 ? "var(--accent-primary)" : "var(--accent-sky)"};">
+                      ${idx + 1}
+                    </span>
+                    <h4 class="text-base font-bold text-main">${escapeHtml(p.name)}</h4>
+                    <span class="${catClass} rounded-md px-2 py-0.5 text-[11px] font-semibold">${escapeHtml(p.category)}</span>
+                    <span class="badge-domain rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(p.domain)}</span>
+                  </div>
+                  <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                    ${dimPills}
+                    <span class="font-mono-num text-[11px] text-muted">★ ${escapeHtml(p.starsDisplay)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex shrink-0 items-center gap-3">
+                <div class="text-right">
+                  <div class="text-[11px] text-muted">適配分數</div>
+                  <div class="font-mono-num text-xl font-extrabold" style="color: var(--accent-primary-text);">${item.score}%</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 gap-3 border-t border-hairline pt-3.5 md:grid-cols-2">
+              <div>
+                <div class="text-xs font-bold text-main">為什麼適合</div>
+                <p class="mt-1 text-xs leading-relaxed text-sub sm:text-[13px]">${escapeHtml(item.tailoredWhy)}</p>
+              </div>
+              <div>
+                <div class="text-xs font-bold" style="color: var(--accent-primary-text);">建議的第一步</div>
+                <p class="mt-1 text-xs leading-relaxed text-main sm:text-[13px]">${escapeHtml(p.firstStep)}</p>
+              </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                data-open-modal="${escapeHtml(p.id)}"
+                class="btn-secondary rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+              >
+                檢視詳情與檢查點
+              </button>
+              <a
+                href="${escapeHtml(p.url)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-ghost inline-flex items-center gap-1 rounded-lg border border-hairline px-3.5 py-1.5 text-xs font-semibold"
+              >
+                <span>前往 GitHub</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7 17 17 7"></path>
+                  <path d="M7 7h10v10"></path>
+                </svg>
+              </a>
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    dom.analyzerTop5List.querySelectorAll("[data-open-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
+    });
+  }
+
+  /* ==========================================================================
+     Event Listeners & Initialization
+     ========================================================================== */
+  function bindEvents() {
+    dom.themeToggle.addEventListener("click", () => {
+      applyTheme(state.theme === "dark" ? "light" : "dark");
+    });
+
+    dom.chartTabDomain.addEventListener("click", () => {
+      state.heroChartTab = "domain";
+      updateHeroChartTabs();
+    });
+    dom.chartTabStars.addEventListener("click", () => {
+      state.heroChartTab = "stars";
+      updateHeroChartTabs();
+    });
+
+    dom.btnJumpToday.addEventListener("click", () => {
+      state.onlyToday = !state.onlyToday;
+      state.category = "全部";
+      state.domain = "全部領域";
+      renderAllProjectViews();
+      const wall = document.getElementById("radar-wall");
+      if (wall) wall.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    dom.searchInput.addEventListener("input", (e) => {
+      state.search = e.target.value;
+      renderAllProjectViews();
+    });
+
+    dom.clearSearchBtn.addEventListener("click", () => {
+      state.search = "";
+      dom.searchInput.value = "";
+      dom.searchInput.focus();
+      renderAllProjectViews();
+    });
+
+    dom.sortSelect.addEventListener("change", (e) => {
+      state.sort = e.target.value;
+      renderProjectGrid();
+    });
+
+    const resetAllFilters = () => {
+      state.category = "全部";
+      state.domain = "全部領域";
+      state.onlyToday = false;
+      state.search = "";
+      state.sort = "featured";
+      dom.searchInput.value = "";
+      dom.sortSelect.value = "featured";
+      renderAllProjectViews();
+    };
+    dom.resetFiltersBtn.addEventListener("click", resetAllFilters);
+    dom.emptyResetBtn.addEventListener("click", resetAllFilters);
+
+    dom.projectDescInput.addEventListener("input", () => {
+      state.selectedPresetId = null;
+      updatePresetStyles();
+      dom.analyzerModeBadge.textContent = "自訂專案描述模式";
+    });
+
+    dom.runAnalyzerBtn.addEventListener("click", () => {
+      runFitAnalysis();
+      showToast("已完成專案適配度計算與 Top 5 排序");
+    });
+
+    dom.clearAnalyzerBtn.addEventListener("click", () => {
+      state.selectedPresetId = null;
+      state.boostedDimensions.clear();
+      dom.projectDescInput.value = "";
+      updatePresetStyles();
+      renderBoostChips();
+      dom.analyzerModeBadge.textContent = "尚未輸入專案描述";
+      runFitAnalysis();
+      dom.projectDescInput.focus();
+    });
+
+    dom.clearBoostBtn.addEventListener("click", () => {
+      state.boostedDimensions.clear();
+      renderBoostChips();
+      runFitAnalysis();
+    });
+
+    dom.modalCloseBtn.addEventListener("click", closeModal);
+    dom.modalCloseFooterBtn.addEventListener("click", closeModal);
+    dom.modal.addEventListener("click", (e) => {
+      if (e.target === dom.modal) closeModal();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.activeModalProjectId) {
+        closeModal();
+      }
+    });
+
+    dom.modalCopyBtn.addEventListener("click", async () => {
+      const project = PROJECTS.find((p) => p.id === state.activeModalProjectId);
+      if (!project) return;
+      try {
+        await navigator.clipboard.writeText(project.url);
+        showToast(`已複製連結：${project.name}`);
+      } catch {
+        showToast(project.url);
+      }
+    });
+  }
+
+  function init() {
+    initTheme();
+    renderHeroStats();
+    renderAllProjectViews();
+    initAnalyzerControls();
+    bindEvents();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

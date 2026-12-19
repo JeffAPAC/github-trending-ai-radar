@@ -1,0 +1,15 @@
+[
+  {
+    "name": "example-org/sample-ai-radar-tool",
+    "category": "高熱延續",
+    "language": "TypeScript",
+    "domain": "Agent Skills",
+    "stars": 15200,
+    "dailyStars": 310,
+    "coreFunction": "（範本）跨代理標準化評估與回歸測試框架，協助團隊自動化驗證技能品質。",
+    "architecture": "以宣告式 YAML 定義測試案例與評分準則，透過 CLI 與 GitHub Actions 平行執行。",
+    "valueAndUseCase": "適合持續迭代 AI Agent 工作流的團隊，在每次 Prompt 或技能異動前快速驗證穩定度。",
+    "tags": ["Agent 測試", "CI/CD", "回歸驗證"],
+    "firstStep": "將現有最核心的 3 個代理任務改寫為評測案例，接上 Pull Request 自動檢查。"
+  }
+]
