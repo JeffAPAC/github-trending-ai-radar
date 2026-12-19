@@ -234,6 +234,11 @@ def write_projects_csv(path: Path, projects: list[dict[str, Any]]) -> None:
         "程式語言",
         "總星數",
         "日增星數",
+        "Fork數",
+        "Fork/Star實戰比(%)",
+        "防刷星健康燈號",
+        "開源授權",
+        "最後推送日",
         "熱度指數",
         "熱度說明",
         "收錄日期",
@@ -258,7 +263,7 @@ def write_projects_csv(path: Path, projects: list[dict[str, Any]]) -> None:
         for row_idx, p in enumerate(projects, start=2):
             dims = p.get("fitDimensions") or {}
             ai_formula = (
-                f'=AI("用30字繁體中文說明此專案對我們團隊最快的切入點與導入門檻", A{row_idx}:N{row_idx})'
+                f'=AI("結合Fork比、開源授權與三段描述，用35字繁中評估對我們團隊的導入風險與切入點", A{row_idx}:S{row_idx})'
             )
             writer.writerow(
                 [
@@ -268,6 +273,11 @@ def write_projects_csv(path: Path, projects: list[dict[str, Any]]) -> None:
                     p.get("language", ""),
                     p.get("stars") if isinstance(p.get("stars"), int) else "",
                     p.get("dailyStars") if isinstance(p.get("dailyStars"), int) else "",
+                    p.get("forks") if isinstance(p.get("forks"), int) else "",
+                    p.get("forkRatio") if isinstance(p.get("forkRatio"), (int, float)) else "",
+                    p.get("healthSignal", ""),
+                    p.get("license", ""),
+                    p.get("lastPushed", ""),
                     p.get("heatScore", ""),
                     p.get("heatLabel", ""),
                     p.get("addedDate", ""),

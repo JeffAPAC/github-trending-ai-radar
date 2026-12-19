@@ -1,5 +1,8 @@
 /**
- * GitHub Trending AI Radar & Project Fit Analyzer — Application Logic (v2)
+ * GitHub Trending AI Radar & Project Fit Analyzer — Application Logic (v3)
+ * Features: Health Telemetry (Fork/Star anti-hype ratio, License compliance, Last Push),
+ * Personal Shortlist + Markdown Export, Side-by-Side Multi-Repo Overlay Radar Comparison,
+ * Real GitHub Avatars, Daily Spotlight, Persisted Adoption Checklists & 7-Axis Fit Analyzer.
  */
 
 (function () {
@@ -13,7 +16,6 @@
   const DIMENSIONS = window.RADAR_DIMENSIONS || [];
   const PROJECTS = window.RADAR_PROJECTS || [];
 
-  // Curated color palette per domain (harmonious, dark & light friendly, zero neon purple)
   const DOMAIN_COLORS = {
     "Agent Skills": "#10b981",
     "本地推論": "#0ea5e9",
@@ -23,7 +25,12 @@
     "開發工具": "#64748b"
   };
 
-  // Accurate GitHub-inspired language indicator colors
+  const COMPARE_COLORS = [
+    { stroke: "#10b981", fill: "rgba(16, 185, 129, 0.18)" },
+    { stroke: "#0ea5e9", fill: "rgba(14, 165, 233, 0.18)" },
+    { stroke: "#f59e0b", fill: "rgba(245, 158, 11, 0.18)" }
+  ];
+
   const LANG_COLORS = {
     TypeScript: "#3178c6",
     JavaScript: "#eab308",
@@ -37,7 +44,6 @@
     Swift: "#f05138"
   };
 
-  // Analyzer Quick Presets
   const ANALYZER_PRESETS = [
     {
       id: "b2b-hrtech",
@@ -71,10 +77,15 @@
     category: "全部",
     domain: "全部領域",
     onlyToday: false,
+    onlyPermissive: false,
+    onlyShortlist: false,
     search: "",
     sort: "featured",
     heroChartTab: "domain",
     activeModalProjectId: null,
+    compareModalOpen: false,
+    compareIds: [],
+    shortlist: loadShortlist(),
     selectedPresetId: "b2b-hrtech",
     boostedDimensions: new Set(),
     checkpoints: loadCheckpoints()
@@ -115,6 +126,10 @@
     resetFiltersBtn: document.getElementById("reset-filters-btn"),
     categoryFilters: document.getElementById("category-filters"),
     domainFilters: document.getElementById("domain-filters"),
+    filterPermissiveBtn: document.getElementById("filter-permissive-btn"),
+    filterShortlistBtn: document.getElementById("filter-shortlist-btn"),
+    shortlistCount: document.getElementById("shortlist-count"),
+    exportShortlistBtn: document.getElementById("export-shortlist-btn"),
     projectGrid: document.getElementById("project-grid"),
     emptyState: document.getElementById("empty-state"),
     emptyStateTitle: document.getElementById("empty-state-title"),
@@ -146,11 +161,19 @@
     modalCopyBtn: document.getElementById("modal-copy-btn"),
     modalGithubLink: document.getElementById("modal-github-link"),
 
+    compareDock: document.getElementById("compare-dock"),
+    compareDockChips: document.getElementById("compare-dock-chips"),
+    compareClearBtn: document.getElementById("compare-clear-btn"),
+    compareOpenBtn: document.getElementById("compare-open-btn"),
+    compareModal: document.getElementById("compare-modal"),
+    compareCloseBtn: document.getElementById("compare-close-btn"),
+    compareModalBody: document.getElementById("compare-modal-body"),
+
     toastBanner: document.getElementById("toast-banner")
   };
 
   /* ==========================================================================
-     Utilities
+     Utilities & Storage
      ========================================================================== */
   function escapeHtml(str) {
     return String(str ?? "")
@@ -174,7 +197,24 @@
     try {
       localStorage.setItem("radar_checkpoints_v1", JSON.stringify(state.checkpoints));
     } catch {
-      // ignore storage quota errors
+      // ignore
+    }
+  }
+
+  function loadShortlist() {
+    try {
+      const raw = localStorage.getItem("radar_shortlist_v1");
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveShortlist() {
+    try {
+      localStorage.setItem("radar_shortlist_v1", JSON.stringify([...state.shortlist]));
+    } catch {
+      // ignore
     }
   }
 
@@ -188,6 +228,19 @@
     if (category === "熱門 Top 3") return "badge-top3";
     if (category === "竄紅黑馬") return "badge-darkhorse";
     return "badge-sustained";
+  }
+
+  function getHealthPillClass(level) {
+    if (level === "strong") return "health-strong";
+    if (level === "active") return "health-active";
+    if (level === "caution") return "health-caution";
+    return "";
+  }
+
+  function getLicensePillClass(tier) {
+    if (tier === "permissive") return "lic-permissive";
+    if (tier === "review") return "lic-review";
+    return "";
   }
 
   function formatCompactStars(num) {
@@ -238,7 +291,7 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       dom.toastBanner.classList.remove("is-visible");
-    }, 2400);
+    }, 2600);
   }
 
   /* ==========================================================================
@@ -334,7 +387,7 @@
         const catClass = getCategoryBadgeClass(p.category);
         const surgePill = p.dailyStars
           ? `<span class="badge-surge font-mono-num rounded-md px-1.5 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
-          : `<span class="badge-domain rounded-md px-1.5 py-0.5 text-[11px] font-medium">${escapeHtml(p.domain)}</span>`;
+          : `<span class="health-pill ${getHealthPillClass(p.healthLevel)}">${escapeHtml(p.healthSignal || p.domain)}</span>`;
 
         return `
           <article
@@ -364,12 +417,19 @@
             </div>
 
             <div class="flex items-center justify-between gap-2 border-t border-hairline px-4 py-2.5 text-xs">
-              <span class="font-mono-num inline-flex items-center gap-1 font-bold text-main">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="color: var(--accent-amber);" aria-hidden="true">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                </svg>
-                <span>${escapeHtml(p.starsDisplay)}</span>
-              </span>
+              <div class="flex items-center gap-2.5">
+                <span class="font-mono-num inline-flex items-center gap-1 font-bold text-main">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="color: var(--accent-amber);" aria-hidden="true">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                  <span>${escapeHtml(p.starsDisplay)}</span>
+                </span>
+                ${
+                  typeof p.forkRatio === "number"
+                    ? `<span class="font-mono-num text-[11px] text-muted" title="Fork / Star 實戰比">⑂ ${p.forkRatio}%</span>`
+                    : ""
+                }
+              </div>
               ${surgePill}
             </div>
           </article>`;
@@ -537,13 +597,11 @@
     state.onlyToday = false;
     renderAllProjectViews();
     const wall = document.getElementById("radar-wall");
-    if (wall) {
-      wall.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    if (wall) wall.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /* ==========================================================================
-     Filters, Search & Bento Project Grid
+     Filters, Search, Shortlist & Bento Project Grid
      ========================================================================== */
   function matchesSearch(project, query) {
     if (!query) return true;
@@ -554,6 +612,8 @@
       project.category,
       project.language,
       project.domain,
+      project.license,
+      project.healthSignal,
       project.heatLabel,
       project.sourceBadge,
       project.coreFunction,
@@ -570,6 +630,8 @@
   function getFilteredProjects() {
     let list = PROJECTS.filter((p) => {
       if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
+      if (state.onlyPermissive && p.licenseTier !== "permissive") return false;
+      if (state.onlyShortlist && !state.shortlist.has(p.id)) return false;
       if (state.category !== "全部" && p.category !== state.category) return false;
       if (state.domain !== "全部領域" && p.domain !== state.domain) return false;
       if (!matchesSearch(p, state.search)) return false;
@@ -578,6 +640,8 @@
 
     if (state.sort === "stars-desc") {
       list = [...list].sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1));
+    } else if (state.sort === "fork-ratio-desc") {
+      list = [...list].sort((a, b) => (b.forkRatio ?? -1) - (a.forkRatio ?? -1));
     } else if (state.sort === "heat-desc") {
       list = [...list].sort((a, b) => (b.heatScore ?? 0) - (a.heatScore ?? 0));
     } else if (state.sort === "date-desc") {
@@ -587,13 +651,20 @@
   }
 
   function renderFilterControls() {
+    const baseFilter = (p) => {
+      if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
+      if (state.onlyPermissive && p.licenseTier !== "permissive") return false;
+      if (state.onlyShortlist && !state.shortlist.has(p.id)) return false;
+      if (!matchesSearch(p, state.search)) return false;
+      return true;
+    };
+
     const categories = ["全部", ...META.categories];
     dom.categoryFilters.innerHTML = categories
       .map((cat) => {
         const count = PROJECTS.filter((p) => {
-          if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
+          if (!baseFilter(p)) return false;
           if (state.domain !== "全部領域" && p.domain !== state.domain) return false;
-          if (!matchesSearch(p, state.search)) return false;
           return cat === "全部" ? true : p.category === cat;
         }).length;
         const active = state.category === cat ? "is-active" : "";
@@ -613,9 +684,8 @@
     dom.domainFilters.innerHTML = domains
       .map((domName) => {
         const count = PROJECTS.filter((p) => {
-          if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
+          if (!baseFilter(p)) return false;
           if (state.category !== "全部" && p.category !== state.category) return false;
-          if (!matchesSearch(p, state.search)) return false;
           return domName === "全部領域" ? true : p.domain === domName;
         }).length;
         const active = state.domain === domName ? "is-active" : "";
@@ -650,6 +720,19 @@
       });
     });
 
+    if (dom.filterPermissiveBtn) {
+      dom.filterPermissiveBtn.classList.toggle("is-active", state.onlyPermissive);
+    }
+    if (dom.filterShortlistBtn) {
+      dom.filterShortlistBtn.classList.toggle("is-active", state.onlyShortlist);
+    }
+    if (dom.shortlistCount) {
+      dom.shortlistCount.textContent = String(state.shortlist.size);
+    }
+    if (dom.exportShortlistBtn) {
+      dom.exportShortlistBtn.classList.toggle("hidden", state.shortlist.size === 0);
+    }
+
     dom.btnJumpToday.textContent = state.onlyToday
       ? `已篩選 ${META.lastUpdated} 焦點（點擊顯示全部）`
       : `僅看 ${META.lastUpdated} 最新焦點`;
@@ -659,17 +742,24 @@
 
   function renderProjectGrid() {
     const filtered = getFilteredProjects();
+    const activeNotes = [];
+    if (state.onlyToday) activeNotes.push(`僅 ${META.lastUpdated} 焦點`);
+    if (state.onlyPermissive) activeNotes.push("商用友善授權");
+    if (state.onlyShortlist) activeNotes.push("我的收藏");
+
     dom.resultCounter.textContent = `顯示 ${filtered.length} / ${PROJECTS.length} 個專案${
-      state.onlyToday ? `（僅 ${META.lastUpdated} 焦點）` : ""
+      activeNotes.length ? `（${activeNotes.join(" · ")}）` : ""
     }`;
 
     if (filtered.length === 0) {
       dom.projectGrid.innerHTML = "";
       dom.emptyState.classList.remove("hidden");
-      if (state.category === "高熱延續" && !state.search && state.domain === "全部領域") {
+      if (state.onlyShortlist && state.shortlist.size === 0) {
+        dom.emptyStateTitle.textContent = "目前還沒有收藏的專案";
+        dom.emptyStateDesc.textContent = "點擊任一張專案卡片右上角的「☆ 收藏」即可加入個人追蹤清單，並一鍵匯出成 Markdown 團隊評估報告。";
+      } else if (state.category === "高熱延續" && !state.search && state.domain === "全部領域") {
         dom.emptyStateTitle.textContent = "目前尚未收錄「高熱延續」分類專案";
-        dom.emptyStateDesc.innerHTML =
-          '當每日 GitHub Actions 排程偵測到已收錄專案持續成長或手動新增時，將會自動歸類至「高熱延續」並呈現於此。';
+        dom.emptyStateDesc.textContent = "當每日 GitHub Actions 排程偵測到已收錄專案持續成長或新進高熱老牌專案時，將會自動歸類至「高熱延續」並呈現於此。";
       } else {
         dom.emptyStateTitle.textContent = "沒有符合目前篩選條件的專案";
         dom.emptyStateDesc.textContent = "試著放寬關鍵字、切換其他分類或點擊下方按鈕恢復完整清單。";
@@ -688,9 +778,45 @@
         const heatFillClass = p.heatScore >= 90 ? "heat-fill-high" : "heat-fill-mid";
         const delayMs = Math.min(idx * 25, 220);
 
+        const isStarred = state.shortlist.has(p.id);
+        const isCompared = state.compareIds.includes(p.id);
+
         const dailyBadge = p.dailyStars
           ? `<span class="badge-surge font-mono-num rounded-md px-2 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
           : "";
+
+        const telemetryHtml =
+          typeof p.forkRatio === "number" || p.license
+            ? `
+              <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                ${
+                  p.healthSignal
+                    ? `<span class="health-pill ${getHealthPillClass(p.healthLevel)}" title="依 Fork/Star 比與近期推送活躍度綜合評估（防刷星體檢）">${escapeHtml(p.healthSignal)}</span>`
+                    : ""
+                }
+                ${
+                  typeof p.forkRatio === "number"
+                    ? `<span class="health-pill font-mono-num" title="總計 ${(p.forks || 0).toLocaleString("en-US")} Forks（健康開源專案通常為 8%–25%）">⑂ ${p.forkRatio}%</span>`
+                    : ""
+                }
+                ${
+                  p.license
+                    ? `<span class="health-pill ${getLicensePillClass(p.licenseTier)}" title="${
+                        p.licenseTier === "permissive"
+                          ? "商用友善開源授權"
+                          : p.licenseTier === "review"
+                            ? "需注意授權條款（Copyleft / Custom）"
+                            : "尚未標註標準授權"
+                      }">${escapeHtml(p.license)}</span>`
+                    : ""
+                }
+                ${
+                  p.lastPushed
+                    ? `<span class="font-mono-num ml-auto text-[10px] text-muted" title="GitHub 最近程式碼推送日期">推 ${escapeHtml(p.lastPushed.slice(5))}</span>`
+                    : ""
+                }
+              </div>`
+            : "";
 
         return `
           <article
@@ -699,15 +825,28 @@
             data-project-id="${escapeHtml(p.id)}"
           >
             <div>
-              <!-- Badges Row -->
+              <!-- Top Badges + Shortlist/Compare Quick Actions -->
               <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="${catClass} rounded-md px-2 py-0.5 text-[11px] font-semibold">${escapeHtml(p.category)}</span>
                   <span class="badge-domain rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(p.domain)}</span>
+                  ${isToday ? `<span class="badge-focus rounded-md px-2 py-0.5 text-[11px] font-medium">焦點</span>` : ""}
                 </div>
-                <span class="${isToday ? "badge-focus" : "text-muted"} rounded-md px-2 py-0.5 text-[11px] font-medium">
-                  ${escapeHtml(p.sourceBadge)}
-                </span>
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-toggle-compare="${escapeHtml(p.id)}"
+                    class="action-pill-btn ${isCompared ? "is-compared" : ""}"
+                    title="加入並排比較（最多 3 個專案）"
+                  >${isCompared ? "✓ 已選對比" : "+ 對比"}</button>
+                  <button
+                    type="button"
+                    data-toggle-star="${escapeHtml(p.id)}"
+                    class="action-pill-btn ${isStarred ? "is-starred" : ""}"
+                    aria-label="${isStarred ? "取消收藏" : "收藏"} ${escapeHtml(p.name)}"
+                    title="加入個人追蹤清單"
+                  >${isStarred ? "★" : "☆"}</button>
+                </div>
               </div>
 
               <!-- Avatar + Title + Language -->
@@ -731,8 +870,8 @@
                 </span>
               </div>
 
-              <!-- Star & Heat Visual Meter -->
-              <div class="surface-subtle mt-4 rounded-xl px-3.5 py-2.5">
+              <!-- Star, Heat & Health Telemetry Box -->
+              <div class="surface-subtle mt-3.5 rounded-xl px-3.5 py-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
                     <span class="font-mono-num inline-flex items-center gap-1 text-sm font-bold text-main">
@@ -748,7 +887,7 @@
                 <div class="heat-track mt-2 h-1.5 w-full" aria-label="熱度指數 ${p.heatScore} / 100">
                   <div class="heat-fill ${heatFillClass}" style="width: ${p.heatScore}%;"></div>
                 </div>
-                <div class="mt-1.5 text-[11px] text-muted">${escapeHtml(p.heatLabel)}</div>
+                ${telemetryHtml}
               </div>
 
               <!-- Structured Three-Part Summary -->
@@ -809,12 +948,320 @@
     dom.projectGrid.querySelectorAll("[data-open-modal]").forEach((btn) => {
       btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
     });
+    dom.projectGrid.querySelectorAll("[data-toggle-star]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleShortlist(btn.getAttribute("data-toggle-star")));
+    });
+    dom.projectGrid.querySelectorAll("[data-toggle-compare]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleCompare(btn.getAttribute("data-toggle-compare")));
+    });
+  }
+
+  function toggleShortlist(projectId) {
+    const project = PROJECTS.find((p) => p.id === projectId);
+    if (!project) return;
+    if (state.shortlist.has(projectId)) {
+      state.shortlist.delete(projectId);
+      showToast(`已移出收藏：${project.name}`);
+    } else {
+      state.shortlist.add(projectId);
+      showToast(`已加入收藏清單：${project.name}`);
+    }
+    saveShortlist();
+    renderAllProjectViews();
+  }
+
+  async function exportShortlistMarkdown() {
+    const items = PROJECTS.filter((p) => state.shortlist.has(p.id));
+    if (items.length === 0) {
+      showToast("目前沒有收藏的專案可匯出");
+      return;
+    }
+    const lines = [
+      `# GitHub AI Radar 團隊評估清單（${META.lastUpdated}）`,
+      "",
+      "| 專案 | 領域 | Stars | Fork/Star 比 | 授權 | 健康燈號 | 最近推送 |",
+      "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |"
+    ];
+    items.forEach((p) => {
+      lines.push(
+        `| [${p.name}](${p.url}) | ${p.domain} | ${p.starsDisplay} | ${
+          typeof p.forkRatio === "number" ? `${p.forkRatio}%` : "-"
+        } | ${p.license || "-"} | ${p.healthSignal || "-"} | ${p.lastPushed || "-"} |`
+      );
+    });
+    lines.push("", "## 詳細評估與第一步建議", "");
+    items.forEach((p, i) => {
+      lines.push(
+        `### ${i + 1}. ${p.name}`,
+        `- **核心功能**：${p.coreFunction}`,
+        `- **核心價值**：${p.valueAndUseCase}`,
+        `- **建議第一步（PoC）**：${p.firstStep}`,
+        ""
+      );
+    });
+
+    const md = lines.join("\n");
+    try {
+      await navigator.clipboard.writeText(md);
+      showToast(`已複製 ${items.length} 個收藏專案的 Markdown 評估報告！`);
+    } catch {
+      showToast("無法存取剪貼簿，請確認瀏覽器權限");
+    }
+  }
+
+  /* ==========================================================================
+     Side-by-Side Multi-Repo Comparison Dock & Overlay Radar Modal
+     ========================================================================== */
+  function toggleCompare(projectId) {
+    const idx = state.compareIds.indexOf(projectId);
+    if (idx >= 0) {
+      state.compareIds.splice(idx, 1);
+    } else {
+      if (state.compareIds.length >= 3) {
+        showToast("並排對比最多同時選擇 3 個專案，請先移除其中一項");
+        return;
+      }
+      state.compareIds.push(projectId);
+    }
+    renderCompareDock();
+    renderProjectGrid();
+  }
+
+  function renderCompareDock() {
+    if (!dom.compareDock) return;
+    const selected = state.compareIds
+      .map((id) => PROJECTS.find((p) => p.id === id))
+      .filter(Boolean);
+
+    dom.compareDock.classList.toggle("is-visible", selected.length > 0);
+    if (selected.length === 0) return;
+
+    dom.compareDockChips.innerHTML = selected
+      .map((p, idx) => {
+        const color = COMPARE_COLORS[idx % COMPARE_COLORS.length].stroke;
+        return `
+          <span class="surface-subtle inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-main">
+            <span class="h-2 w-2 rounded-full" style="background-color: ${color};"></span>
+            <span class="max-w-[140px] truncate">${escapeHtml(p.name)}</span>
+            <button type="button" data-remove-compare="${escapeHtml(p.id)}" class="text-muted hover:text-main" aria-label="移除 ${escapeHtml(p.name)}">✕</button>
+          </span>`;
+      })
+      .join("");
+
+    dom.compareOpenBtn.textContent =
+      selected.length >= 2
+        ? `開始並排比較 (${selected.length}/3)`
+        : `再選 1 個即可對比 (${selected.length}/3)`;
+    dom.compareOpenBtn.disabled = selected.length < 2;
+    dom.compareOpenBtn.style.opacity = selected.length < 2 ? "0.6" : "1";
+
+    dom.compareDockChips.querySelectorAll("[data-remove-compare]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleCompare(btn.getAttribute("data-remove-compare")));
+    });
+  }
+
+  function openCompareModal() {
+    const selected = state.compareIds
+      .map((id) => PROJECTS.find((p) => p.id === id))
+      .filter(Boolean);
+    if (selected.length < 2) {
+      showToast("請至少選擇 2 個專案進行並排對比");
+      return;
+    }
+
+    state.compareModalOpen = true;
+    renderCompareModalBody(selected);
+    dom.compareModal.classList.add("is-open");
+    dom.compareModal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+    dom.compareCloseBtn.focus();
+  }
+
+  function closeCompareModal() {
+    if (!state.compareModalOpen) return;
+    state.compareModalOpen = false;
+    dom.compareModal.classList.remove("is-open");
+    dom.compareModal.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  }
+
+  function renderOverlayRadarSvg(selected) {
+    const cx = 190;
+    const cy = 135;
+    const maxR = 90;
+    const n = DIMENSIONS.length || 7;
+    const rings = [0.25, 0.5, 0.75, 1];
+
+    const pointAt = (idx, ratio) => {
+      const angle = (Math.PI * 2 * idx) / n - Math.PI / 2;
+      return {
+        x: cx + Math.cos(angle) * maxR * ratio,
+        y: cy + Math.sin(angle) * maxR * ratio
+      };
+    };
+
+    const gridPolygons = rings
+      .map((r) => {
+        const pts = DIMENSIONS.map((_, i) => {
+          const p = pointAt(i, r);
+          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        }).join(" ");
+        return `<polygon points="${pts}" fill="none" stroke="var(--chart-grid)" stroke-width="1"></polygon>`;
+      })
+      .join("");
+
+    const axisLines = DIMENSIONS.map((_, i) => {
+      const p = pointAt(i, 1);
+      return `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1"></line>`;
+    }).join("");
+
+    const polygons = selected
+      .map((proj, pIdx) => {
+        const style = COMPARE_COLORS[pIdx % COMPARE_COLORS.length];
+        const pts = DIMENSIONS.map((dim, i) => {
+          const val = Math.max(1, (proj.fitDimensions && proj.fitDimensions[dim.key]) || 0) / 10;
+          const pt = pointAt(i, val);
+          return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+        }).join(" ");
+        return `<polygon points="${pts}" fill="${style.fill}" stroke="${style.stroke}" stroke-width="2.2" stroke-linejoin="round"></polygon>`;
+      })
+      .join("");
+
+    const labels = DIMENSIONS.map((dim, i) => {
+      const p = pointAt(i, 1.24);
+      const anchor = Math.abs(p.x - cx) < 12 ? "middle" : p.x > cx ? "start" : "end";
+      return `<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="var(--text-secondary)" font-size="11" font-weight="600">${escapeHtml(dim.shortLabel)}</text>`;
+    }).join("");
+
+    return `
+      <svg viewBox="0 0 380 272" class="mx-auto w-full max-w-[380px]" role="img" aria-label="多專案七維能力疊合雷達圖">
+        ${gridPolygons}
+        ${axisLines}
+        ${polygons}
+        ${labels}
+      </svg>`;
+  }
+
+  function renderCompareModalBody(selected) {
+    const legendHtml = selected
+      .map((p, idx) => {
+        const c = COMPARE_COLORS[idx % COMPARE_COLORS.length].stroke;
+        return `
+          <div class="surface-subtle flex items-center gap-2.5 rounded-xl px-3.5 py-2.5">
+            <span class="h-3 w-3 shrink-0 rounded-full" style="background-color: ${c};"></span>
+            ${renderAvatarHtml(p, "h-8 w-8")}
+            <div class="min-w-0">
+              <div class="truncate text-xs font-bold text-main">${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-muted">${escapeHtml(p.domain)} · ${escapeHtml(p.language)}</div>
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    const colHeaders = selected
+      .map(
+        (p, idx) =>
+          `<th style="color: ${COMPARE_COLORS[idx % COMPARE_COLORS.length].stroke}; font-size: 13px; white-space: normal;">${escapeHtml(p.name)}</th>`
+      )
+      .join("");
+
+    const rows = [
+      {
+        label: "總星數 / 動能",
+        cells: selected.map(
+          (p) =>
+            `<span class="font-mono-num font-bold text-main">★ ${escapeHtml(p.starsDisplay)}</span>` +
+            (p.dailyStars ? ` <span class="badge-surge font-mono-num ml-1 rounded px-1.5 py-0.5 text-[11px]">+${p.dailyStars}/日</span>` : "")
+        )
+      },
+      {
+        label: "Fork / Star 比",
+        cells: selected.map((p) =>
+          typeof p.forkRatio === "number"
+            ? `<span class="font-mono-num font-bold text-main">${p.forkRatio}%</span> <span class="text-xs text-muted">(${(p.forks || 0).toLocaleString("en-US")} forks)</span>`
+            : `<span class="text-muted">-</span>`
+        )
+      },
+      {
+        label: "防刷星健康燈號",
+        cells: selected.map(
+          (p) =>
+            `<span class="health-pill ${getHealthPillClass(p.healthLevel)}">${escapeHtml(p.healthSignal || "社群觀察")}</span>`
+        )
+      },
+      {
+        label: "開源授權合規",
+        cells: selected.map(
+          (p) =>
+            `<span class="health-pill ${getLicensePillClass(p.licenseTier)}">${escapeHtml(p.license || "未標註")}</span>` +
+            `<div class="mt-1 text-[11px] text-muted">${
+              p.licenseTier === "permissive" ? "商用友善" : p.licenseTier === "review" ? "導入前建議審核授權條款" : "請查閱 repo LICENSE"
+            }</div>`
+        )
+      },
+      {
+        label: "最近推送 / Issues",
+        cells: selected.map(
+          (p) =>
+            `<span class="font-mono-num text-main">${escapeHtml(p.lastPushed || "-")}</span>` +
+            (typeof p.openIssues === "number" ? `<div class="text-[11px] text-muted">${p.openIssues.toLocaleString("en-US")} Open Issues</div>` : "")
+        )
+      },
+      {
+        label: "核心功能",
+        cells: selected.map((p) => `<span class="text-sub leading-relaxed">${escapeHtml(p.coreFunction)}</span>`)
+      },
+      {
+        label: "建議第一步 (PoC)",
+        cells: selected.map((p) => `<span class="text-main leading-relaxed">${escapeHtml(p.firstStep)}</span>`)
+      }
+    ];
+
+    const tableRowsHtml = rows
+      .map(
+        (r) =>
+          `<tr><th>${escapeHtml(r.label)}</th>${r.cells.map((c) => `<td>${c}</td>`).join("")}</tr>`
+      )
+      .join("");
+
+    dom.compareModalBody.innerHTML = `
+      <div class="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
+        <div class="lg:col-span-5">
+          <div class="surface-subtle rounded-xl p-4">
+            <div class="mb-2 text-xs font-bold text-main">七維能力疊合雷達圖</div>
+            ${renderOverlayRadarSvg(selected)}
+          </div>
+        </div>
+        <div class="space-y-3 lg:col-span-7">
+          <div class="text-xs font-semibold text-muted">對比專案圖例</div>
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-1">${legendHtml}</div>
+          <p class="text-xs leading-relaxed text-sub">
+            依據 2026 開源專案實戰體檢標準：健康的開源工具通常具備 <strong>8%–25% 的 Fork/Star 比</strong>、<strong>近期持續 Commit 推送</strong>與明確的商用開源授權（MIT / Apache-2.0）。
+          </p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-hairline">
+        <table class="compare-table">
+          <thead>
+            <tr class="surface-subtle">
+              <th>評核維度</th>
+              ${colHeaders}
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
   }
 
   function renderAllProjectViews() {
     renderHeroDomainChart();
     renderFilterControls();
     renderProjectGrid();
+    renderCompareDock();
   }
 
   /* ==========================================================================
@@ -839,7 +1286,11 @@
         <span class="h-2 w-2 rounded-full" style="background-color: ${langColor};"></span>
         <span>${escapeHtml(project.language)}</span>
       </span>
-      <span class="badge-focus rounded-md px-2.5 py-0.5 text-xs font-medium">${escapeHtml(project.sourceBadge)}</span>
+      ${
+        project.license
+          ? `<span class="health-pill ${getLicensePillClass(project.licenseTier)}">${escapeHtml(project.license)}</span>`
+          : ""
+      }
     `;
 
     dom.modalTitle.textContent = project.name;
@@ -858,6 +1309,31 @@
     const checkedMap = state.checkpoints[project.id] || {};
     const checkpoints = project.adoptionCheckpoints || [];
     const doneCount = checkpoints.filter((_, i) => Boolean(checkedMap[i])).length;
+
+    const healthStripHtml =
+      typeof project.forkRatio === "number" || project.license
+        ? `
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[11px] text-muted">Fork / Star 實戰比</div>
+              <div class="font-mono-num mt-0.5 text-base font-bold text-main">${typeof project.forkRatio === "number" ? `${project.forkRatio}%` : "-"}</div>
+              <div class="text-[11px] text-muted">${typeof project.forks === "number" ? `${project.forks.toLocaleString("en-US")} Forks` : ""}</div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[11px] text-muted">防刷星健康燈號</div>
+              <div class="mt-1"><span class="health-pill ${getHealthPillClass(project.healthLevel)}">${escapeHtml(project.healthSignal || "社群觀察")}</span></div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[11px] text-muted">開源授權合規</div>
+              <div class="mt-1"><span class="health-pill ${getLicensePillClass(project.licenseTier)}">${escapeHtml(project.license || "未標註")}</span></div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[11px] text-muted">最近程式碼推送</div>
+              <div class="font-mono-num mt-0.5 text-sm font-bold text-main">${escapeHtml(project.lastPushed || "-")}</div>
+              <div class="text-[11px] text-muted">${typeof project.openIssues === "number" ? `${project.openIssues.toLocaleString("en-US")} Issues` : ""}</div>
+            </div>
+          </div>`
+        : "";
 
     const dimBarsHtml = DIMENSIONS.map((dim) => {
       const score = (project.fitDimensions && project.fitDimensions[dim.key]) || 0;
@@ -898,6 +1374,8 @@
       .join("");
 
     dom.modalBody.innerHTML = `
+      ${healthStripHtml}
+
       <div class="grid grid-cols-1 gap-4">
         <div class="surface-subtle rounded-xl p-4">
           <div class="card-section-label">
@@ -1321,10 +1799,12 @@
                     <h4 class="text-base font-bold text-main">${escapeHtml(p.name)}</h4>
                     <span class="${catClass} rounded-md px-2 py-0.5 text-[11px] font-semibold">${escapeHtml(p.category)}</span>
                     <span class="badge-domain rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(p.domain)}</span>
+                    ${p.license ? `<span class="health-pill ${getLicensePillClass(p.licenseTier)}">${escapeHtml(p.license)}</span>` : ""}
                   </div>
                   <div class="mt-2 flex flex-wrap items-center gap-1.5">
                     ${dimPills}
                     <span class="font-mono-num text-[11px] text-muted">★ ${escapeHtml(p.starsDisplay)}</span>
+                    ${typeof p.forkRatio === "number" ? `<span class="font-mono-num text-[11px] text-muted">· ⑂ ${p.forkRatio}%</span>` : ""}
                   </div>
                 </div>
               </div>
@@ -1351,6 +1831,13 @@
             <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
+                data-toggle-compare="${escapeHtml(p.id)}"
+                class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-semibold"
+              >
+                加入並排對比
+              </button>
+              <button
+                type="button"
                 data-open-modal="${escapeHtml(p.id)}"
                 class="btn-secondary rounded-lg px-3.5 py-1.5 text-xs font-semibold"
               >
@@ -1375,6 +1862,12 @@
 
     dom.analyzerTop5List.querySelectorAll("[data-open-modal]").forEach((btn) => {
       btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
+    });
+    dom.analyzerTop5List.querySelectorAll("[data-toggle-compare]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        toggleCompare(btn.getAttribute("data-toggle-compare"));
+        showToast("已更新並排對比清單（見畫面下方對比列）");
+      });
     });
   }
 
@@ -1421,10 +1914,30 @@
       renderProjectGrid();
     });
 
+    if (dom.filterPermissiveBtn) {
+      dom.filterPermissiveBtn.addEventListener("click", () => {
+        state.onlyPermissive = !state.onlyPermissive;
+        renderAllProjectViews();
+      });
+    }
+
+    if (dom.filterShortlistBtn) {
+      dom.filterShortlistBtn.addEventListener("click", () => {
+        state.onlyShortlist = !state.onlyShortlist;
+        renderAllProjectViews();
+      });
+    }
+
+    if (dom.exportShortlistBtn) {
+      dom.exportShortlistBtn.addEventListener("click", exportShortlistMarkdown);
+    }
+
     const resetAllFilters = () => {
       state.category = "全部";
       state.domain = "全部領域";
       state.onlyToday = false;
+      state.onlyPermissive = false;
+      state.onlyShortlist = false;
       state.search = "";
       state.sort = "featured";
       dom.searchInput.value = "";
@@ -1434,6 +1947,27 @@
     dom.resetFiltersBtn.addEventListener("click", resetAllFilters);
     dom.emptyResetBtn.addEventListener("click", resetAllFilters);
 
+    // Compare Dock & Modal
+    if (dom.compareClearBtn) {
+      dom.compareClearBtn.addEventListener("click", () => {
+        state.compareIds = [];
+        renderCompareDock();
+        renderProjectGrid();
+      });
+    }
+    if (dom.compareOpenBtn) {
+      dom.compareOpenBtn.addEventListener("click", openCompareModal);
+    }
+    if (dom.compareCloseBtn) {
+      dom.compareCloseBtn.addEventListener("click", closeCompareModal);
+    }
+    if (dom.compareModal) {
+      dom.compareModal.addEventListener("click", (e) => {
+        if (e.target === dom.compareModal) closeCompareModal();
+      });
+    }
+
+    // Analyzer
     dom.projectDescInput.addEventListener("input", () => {
       state.selectedPresetId = null;
       updatePresetStyles();
@@ -1462,6 +1996,7 @@
       runFitAnalysis();
     });
 
+    // Detail Modal
     dom.modalCloseBtn.addEventListener("click", closeModal);
     dom.modalCloseFooterBtn.addEventListener("click", closeModal);
     dom.modal.addEventListener("click", (e) => {
@@ -1469,8 +2004,9 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.activeModalProjectId) {
-        closeModal();
+      if (e.key === "Escape") {
+        if (state.compareModalOpen) closeCompareModal();
+        else if (state.activeModalProjectId) closeModal();
       }
     });
 

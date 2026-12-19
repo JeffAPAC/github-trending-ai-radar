@@ -241,6 +241,7 @@
             <select id="sort-select" class="input-field rounded-xl px-3.5 py-2.5 text-sm font-medium">
               <option value="featured">排序：最新焦點優先</option>
               <option value="stars-desc">排序：總星數由高到低</option>
+              <option value="fork-ratio-desc">排序：Fork/Star 實戰比由高到低</option>
               <option value="heat-desc">排序：熱度指數由高到低</option>
               <option value="date-desc">排序：收錄日期由新到舊</option>
             </select>
@@ -251,10 +252,25 @@
           </div>
         </div>
 
-        <!-- Row 2: Category Tabs -->
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="mr-1 text-xs font-semibold tracking-wider text-muted">分類</span>
-          <div id="category-filters" class="flex flex-wrap gap-2" role="group" aria-label="專案分類篩選"></div>
+        <!-- Row 2: Category Tabs + Quick Health/Shortlist Toggles -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="mr-1 text-xs font-semibold tracking-wider text-muted">分類</span>
+            <div id="category-filters" class="flex flex-wrap gap-2" role="group" aria-label="專案分類篩選"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="filter-permissive-btn" type="button" class="domain-chip inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs" title="僅顯示 MIT / Apache-2.0 / BSD 等商用友善開源授權">
+              <span>商用友善授權</span>
+            </button>
+            <button id="filter-shortlist-btn" type="button" class="domain-chip inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs">
+              <span>★ 我的收藏</span>
+              <span id="shortlist-count" class="font-mono-num text-[11px] opacity-80">0</span>
+            </button>
+            <button id="export-shortlist-btn" type="button" class="btn-secondary hidden inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold">
+              <span>匯出收藏 Markdown</span>
+            </button>
+          </div>
         </div>
 
         <!-- Row 3: Domain Chips -->
@@ -446,6 +462,38 @@
           </a>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Floating Side-by-Side Compare Dock -->
+  <div id="compare-dock" class="compare-dock" aria-live="polite">
+    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-main">並排對比</span>
+        <div id="compare-dock-chips" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+      <div class="flex shrink-0 items-center gap-2">
+        <button id="compare-clear-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1.5 text-xs">清空</button>
+        <button id="compare-open-btn" type="button" class="btn-primary rounded-lg px-3.5 py-1.5 text-xs">
+          開始並排比較
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Side-by-Side Compare Modal -->
+  <div id="compare-modal" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title" aria-hidden="true">
+    <div class="modal-panel relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl">
+      <div class="flex items-center justify-between gap-4 border-b border-hairline px-6 py-4">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--accent-sky-text);">Side-by-Side Benchmark</div>
+          <h2 id="compare-modal-title" class="mt-0.5 text-lg font-extrabold tracking-tight text-main sm:text-xl">多專案並排對比與健康度體檢</h2>
+        </div>
+        <button id="compare-close-btn" type="button" class="btn-secondary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base" aria-label="關閉並排對比視窗">
+          ✕
+        </button>
+      </div>
+      <div id="compare-modal-body" class="overflow-y-auto px-6 py-5 space-y-6"></div>
     </div>
   </div>
 

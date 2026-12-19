@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """
-GitHub Trending AI Radar — Dual-Mode Daily Auto-Fetcher
+GitHub Trending AI Radar — Dual-Mode Daily Auto-Fetcher (v3 with Health Telemetry)
 
 運作模式：
 1. 預設模式（純 GitHub API，零外部 API Key）：
-   - 更新既有追蹤專案的最新星數、日增差值與熱度分數
-   - 透過 GitHub Search API 探索近期竄紅 AI / Agent / LLM / 本地推論 / 資安 / 影音開源專案
+   - 同步既有專案的真實健康度指標：Stars、Forks、Fork/Star 比（防刷星體檢）、Open Issues、
+     License（授權合規標記）與 Last Pushed（維護活躍度）
+   - 透過 GitHub Search API 探索近期竄紅 AI / Agent / LLM / 本地推論 / 資安 / 影音開源專案，
+     並套用反刷星過濾（高星但 Fork/Star 異常偏低者降權）
    - 自動分類（熱門 Top 3 / 竄紅黑馬 / 高熱延續）、歸屬六大領域並產生繁體中文結構化卡片資料
 2. 強化模式（偵測到環境變數 GEMINI_API_KEY）：
-   - 讀取候選專案 README 摘要，呼叫 Gemini API (gemini-2.5-flash) 自動產出深度繁中三段式解析、
+   - 讀取候選專案 README 摘要，呼叫 Gemini API (gemini-2.5-flash) 產出深度繁中三段式解析、
      7 維度適配權重、推薦理由、建議第一步與導入檢查點
    - 若 API 失敗或額度受限，自動無縫降級為規則引擎，確保每日排程零中斷
 
 使用方式：
   python3 scripts/fetch-daily-trending.py --dry-run
-  python3 scripts/fetch-daily-trending.py --max-new 3
+  python3 scripts/fetch-daily-trending.py --max-new 0     # 僅同步既有專案健康度與星數
+  python3 scripts/fetch-daily-trending.py --max-new 3     # 每日完整更新
 """
 
 from __future__ import annotations
@@ -49,6 +52,9 @@ from add_project_lib import (  # noqa: E402
 GITHUB_API_BASE = "https://api.github.com"
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 TAIPEI_TZ = dt.timezone(dt.timedelta(hours=8))
+
+PERMISSIVE_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unlicense", "0BSD", "CC0-1.0"}
+COPYLEFT_OR_RESTRICTED = {"AGPL-3.0", "GPL-3.0", "GPL-2.0", "LGPL-3.0", "BUSL-1.1", "SSPL-1.0", "NOASSERTION"}
 
 DOMAIN_KEYWORDS: dict[str, list[str]] = {
     "資安紅隊": [
@@ -120,6 +126,58 @@ def github_request(path: str, token: str | None = None) -> Any:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def compute_health_telemetry(repo_info: dict[str, Any], today_dt: dt.date) -> dict[str, Any]:
+    stars = int(repo_info.get("stargazers_count") or 0)
+    forks = int(repo_info.get("forks_count") or 0)
+    open_issues = int(repo_info.get("open_issues_count") or 0)
+    pushed_at = (repo_info.get("pushed_at") or "")[:10]
+    lic_obj = repo_info.get("license") or {}
+    license_spdx = lic_obj.get("spdx_id") or "未標註"
+    if license_spdx == "NOASSERTION":
+        license_spdx = "Custom"
+
+    fork_ratio = round((forks / stars) * 100, 1) if stars > 0 else 0.0
+
+    days_since_push: int | None = None
+    if pushed_at:
+        try:
+            days_since_push = max(0, (today_dt - dt.date.fromisoformat(pushed_at)).days)
+        except Exception:
+            days_since_push = None
+
+    # Anti-hype & production readiness classification (informed by ICSE 2026 fake-star studies)
+    if fork_ratio >= 8.0 and (days_since_push is None or days_since_push <= 30):
+        health_signal = "實戰活躍"
+        health_level = "strong"
+    elif stars >= 5000 and fork_ratio < 3.5:
+        health_signal = "高星低Fork・宜核查"
+        health_level = "caution"
+    elif days_since_push is not None and days_since_push <= 14:
+        health_signal = "高頻迭代"
+        health_level = "active"
+    else:
+        health_signal = "社群觀察"
+        health_level = "normal"
+
+    if license_spdx in PERMISSIVE_LICENSES:
+        license_tier = "permissive"
+    elif license_spdx in COPYLEFT_OR_RESTRICTED or license_spdx == "Custom":
+        license_tier = "review"
+    else:
+        license_tier = "unknown"
+
+    return {
+        "forks": forks,
+        "forkRatio": fork_ratio,
+        "openIssues": open_issues,
+        "license": license_spdx,
+        "licenseTier": license_tier,
+        "lastPushed": pushed_at or None,
+        "healthSignal": health_signal,
+        "healthLevel": health_level,
+    }
+
+
 def fetch_readme_excerpt(full_name: str, token: str | None = None, limit: int = 2400) -> str:
     try:
         data = github_request(f"/repos/{full_name}/readme", token=token)
@@ -170,7 +228,7 @@ def classify_category(repo: dict[str, Any], today_dt: dt.date) -> str:
 
 
 def heuristic_enrich(
-    repo: dict[str, Any], domain: str, category: str, today: str
+    repo: dict[str, Any], domain: str, category: str, today: str, today_dt: dt.date
 ) -> dict[str, Any]:
     full_name = repo["full_name"]
     desc = (repo.get("description") or "開源 AI 專案與開發者基礎設施。").strip()
@@ -179,12 +237,11 @@ def heuristic_enrich(
     topics = list(repo.get("topics") or [])[:5]
     created_str = (repo.get("created_at") or "")[:10]
 
-    arch_hint, value_hint = DOMAIN_CN_HINTS.get(
-        domain, DOMAIN_CN_HINTS["開發工具"]
-    )
+    arch_hint, value_hint = DOMAIN_CN_HINTS.get(domain, DOMAIN_CN_HINTS["開發工具"])
+    telemetry = compute_health_telemetry(repo, today_dt)
 
     try:
-        age_days = max(1, (dt.date.fromisoformat(today) - dt.date.fromisoformat(created_str)).days)
+        age_days = max(1, (today_dt - dt.date.fromisoformat(created_str)).days)
     except Exception:
         age_days = 30
     est_daily = max(15, int(stars / age_days)) if age_days <= 30 else None
@@ -208,7 +265,7 @@ def heuristic_enrich(
         )
     )
 
-    return {
+    entry = {
         "id": slugify(full_name),
         "name": full_name,
         "category": category,
@@ -232,12 +289,14 @@ def heuristic_enrich(
         "whyFitSummary": f"屬於「{domain}」高動能開源專案：{desc}",
         "firstStep": f"檢視 {full_name} 的 README 與範例設定，於獨立測試分支驗證與現有工作流的整合效果。",
         "adoptionCheckpoints": [
-            f"確認 {full_name} 的開源授權條款與 {language} 執行環境依賴",
+            f"確認 {full_name} 的授權（{telemetry['license']}）與 {language} 執行環境依賴",
             "以官方最小範例在沙箱環境跑通核心流程並量測延遲/成本",
             "檢查憑證權限、資料隱私與團隊資安合規邊界",
-            "評估長期維護活躍度並建立內部導入回歸測試",
+            "評估長期維護活躍度（最近推送日與 Issue 回應速度）再納入核心依賴",
         ],
     }
+    entry.update(telemetry)
+    return entry
 
 
 def gemini_enrich(
@@ -250,7 +309,7 @@ def gemini_enrich(
 
 專案：{repo['full_name']}
 語言：{repo.get('language') or 'Unknown'}
-Stars：{repo.get('stargazers_count')}
+Stars：{repo.get('stargazers_count')} / Forks：{repo.get('forks_count')} / License：{(repo.get('license') or {}).get('spdx_id') or '未標註'}
 Topics：{', '.join(repo.get('topics') or [])}
 Description：{repo.get('description') or ''}
 README 節錄：{readme_excerpt or '無'}
@@ -314,7 +373,7 @@ README 節錄：{readme_excerpt or '無'}
 
 
 def refresh_existing_projects(
-    projects: list[dict[str, Any]], token: str | None, today: str
+    projects: list[dict[str, Any]], token: str | None, today: str, today_dt: dt.date, preserve_curated_stars: bool = False
 ) -> int:
     refreshed = 0
     for proj in projects:
@@ -326,12 +385,15 @@ def refresh_existing_projects(
         except Exception:
             continue
 
-        new_stars = info.get("stargazers_count")
         avatar_url = (info.get("owner") or {}).get("avatar_url")
         if avatar_url:
             proj["avatarUrl"] = avatar_url
 
-        if isinstance(new_stars, int) and new_stars > 0:
+        telemetry = compute_health_telemetry(info, today_dt)
+        proj.update(telemetry)
+
+        new_stars = info.get("stargazers_count")
+        if isinstance(new_stars, int) and new_stars > 0 and not preserve_curated_stars:
             old_stars = proj.get("stars")
             delta = (new_stars - old_stars) if isinstance(old_stars, int) else None
             proj["stars"] = new_stars
@@ -343,24 +405,24 @@ def refresh_existing_projects(
                 if proj.get("addedDate") != today and proj.get("category") != "熱門 Top 3":
                     proj["category"] = "高熱延續"
             elif delta is not None and delta > 0 and proj.get("addedDate") != today:
-                # Keep existing heat label readable while updating star total
                 proj["heatLabel"] = f"總星數約 {new_stars:,}（{today} 同步）"
 
             proj["heatScore"] = compute_heat_score(new_stars, proj.get("dailyStars"))
-            refreshed += 1
+
+        refreshed += 1
     return refreshed
 
 
 def discover_trending_candidates(
     existing_names: set[str], token: str | None, today_dt: dt.date, max_new: int
 ) -> list[dict[str, Any]]:
+    if max_new <= 0:
+        return []
     week_ago = (today_dt - dt.timedelta(days=7)).isoformat()
     month_ago = (today_dt - dt.timedelta(days=30)).isoformat()
 
     queries = [
-        # Rising dark horses created within 30 days with fast star growth
         f"(ai OR agent OR llm OR mcp OR skill OR inference) created:>={month_ago} stars:>=250",
-        # Hot recently active AI / coding agent repos
         f"(ai-agent OR coding-agent OR mcp-server OR local-llm OR security-audit) pushed:>={week_ago} stars:>=1000",
     ]
 
@@ -382,30 +444,36 @@ def discover_trending_candidates(
                 continue
             if item.get("archived") or item.get("fork"):
                 continue
-            # Prefer repos with meaningful descriptions
             if not (item.get("description") or "").strip():
+                continue
+            # Anti-hype filter: skip massive-star repos with suspiciously tiny fork ratio (< 2.5%)
+            stars = int(item.get("stargazers_count") or 0)
+            forks = int(item.get("forks_count") or 0)
+            if stars >= 8000 and (forks / max(1, stars)) < 0.025:
                 continue
             pool[full_name.lower()] = item
 
-    # Rank by star velocity (stars / age_days) blended with total stars
     def rank_key(repo: dict[str, Any]) -> float:
         stars = float(repo.get("stargazers_count") or 0)
+        forks = float(repo.get("forks_count") or 0)
         created_str = (repo.get("created_at") or "")[:10]
         try:
             age_days = max(1, (today_dt - dt.date.fromisoformat(created_str)).days)
         except Exception:
             age_days = 180
         velocity = stars / min(age_days, 120)
-        return velocity * 0.75 + (stars ** 0.5) * 0.25
+        fork_health = min(1.3, 0.8 + (forks / max(1.0, stars)) * 2.5)
+        return (velocity * 0.75 + (stars ** 0.5) * 0.25) * fork_health
 
     ranked = sorted(pool.values(), key=rank_key, reverse=True)
     return ranked[:max_new]
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Daily GitHub Trending AI Radar auto-updater.")
+    parser = argparse.ArgumentParser(description="Daily GitHub Trending AI Radar auto-updater (v3).")
     parser.add_argument("--max-new", type=int, default=3, help="Max new repos to add per run")
-    parser.add_argument("--skip-refresh", action="store_true", help="Skip refreshing existing repo stars")
+    parser.add_argument("--skip-refresh", action="store_true", help="Skip refreshing existing repo telemetry")
+    parser.add_argument("--telemetry-only", action="store_true", help="Only sync forks/license/pushedAt while keeping curated star labels")
     parser.add_argument("--dry-run", action="store_true", help="Preview updates without writing files")
     parser.add_argument("--date", default=None, help="Override date YYYY-MM-DD (defaults to Asia/Taipei today)")
     args = parser.parse_args()
@@ -425,44 +493,49 @@ def main() -> int:
 
     refreshed_count = 0
     if not args.skip_refresh:
-        refreshed_count = refresh_existing_projects(projects, token=gh_token, today=today)
-        print(f"[info] 已同步更新 {refreshed_count} 個既有專案星數與頭像資訊")
+        refreshed_count = refresh_existing_projects(
+            projects,
+            token=gh_token,
+            today=today,
+            today_dt=today_dt,
+            preserve_curated_stars=args.telemetry_only,
+        )
+        print(f"[info] 已同步更新 {refreshed_count} 個既有專案的健康度（Fork 比、授權、最近推送與頭像）")
 
     candidates = discover_trending_candidates(
         existing_names=existing_names,
         token=gh_token,
         today_dt=today_dt,
-        max_new=max(0, args.max_new),
+        max_new=0 if args.telemetry_only else max(0, args.max_new),
     )
 
     new_entries: list[dict[str, Any]] = []
     for repo in candidates:
         domain = classify_domain(repo)
         category = classify_category(repo, today_dt)
-        entry = heuristic_enrich(repo, domain=domain, category=category, today=today)
+        entry = heuristic_enrich(repo, domain=domain, category=category, today=today, today_dt=today_dt)
 
         if gemini_key:
             try:
                 excerpt = fetch_readme_excerpt(repo["full_name"], token=gh_token)
                 entry = gemini_enrich(repo, excerpt, entry, api_key=gemini_key)
-                print(f"[gemini] 深度解析完成：{repo['full_name']} ({entry['category']} | {entry['domain']})")
+                print(f"[gemini] 深度解析完成：{repo['full_name']} ({entry['category']} | {entry['domain']} | {entry['license']} | Fork比 {entry['forkRatio']}%)")
             except Exception as exc:
                 print(f"[warn] Gemini 解析降級為規則模板（{repo['full_name']}）：{exc}", file=sys.stderr)
         else:
-            print(f"[rule] 自動收錄：{repo['full_name']} ({entry['category']} | {entry['domain']} | ★ {entry['starsDisplay']})")
+            print(f"[rule] 自動收錄：{repo['full_name']} ({entry['category']} | {entry['domain']} | ★ {entry['starsDisplay']} | {entry['license']} | Fork比 {entry['forkRatio']}%)")
 
         new_entries.append(entry)
 
     if args.dry_run:
         print(f"[dry-run] 本次將新增 {len(new_entries)} 筆專案、更新 {refreshed_count} 筆既有專案（未寫入磁碟）。")
         for e in new_entries:
-            print(f"  + {e['name']} | {e['category']} | {e['domain']} | {e['heatLabel']}")
+            print(f"  + {e['name']} | {e['category']} | {e['domain']} | {e['license']} | Fork比 {e['forkRatio']}%")
         return 0
 
     for entry in reversed(new_entries):
         projects.insert(0, entry)
 
-    # Keep total repository list fresh and fast (cap at 60 latest/high-value items)
     if len(projects) > 60:
         projects = projects[:60]
 
@@ -471,7 +544,7 @@ def main() -> int:
     rebuild_digest(meta, projects)
 
     print(
-        f"[done] 每日更新完成：新增 {len(new_entries)} 筆、同步 {refreshed_count} 筆，"
+        f"[done] 更新完成：新增 {len(new_entries)} 筆、同步 {refreshed_count} 筆，"
         f"目前總收錄 {len(projects)} 筆（lastUpdated={meta['lastUpdated']}）。"
     )
     return 0

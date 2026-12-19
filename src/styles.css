@@ -584,3 +584,130 @@ body {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+   v3 Upgrades: Health Telemetry, License Compliance, Shortlist & Compare Dock
+   ========================================================================== */
+.health-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.45rem;
+  padding: 0.16rem 0.5rem;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.health-strong {
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary-text);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.health-active {
+  background-color: var(--accent-sky-soft);
+  color: var(--accent-sky-text);
+  border-color: rgba(14, 165, 233, 0.28);
+}
+
+.health-caution {
+  background-color: var(--accent-rose-soft);
+  color: var(--accent-rose-text);
+  border-color: rgba(244, 63, 94, 0.3);
+}
+
+.lic-permissive {
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary-text);
+  border-color: rgba(16, 185, 129, 0.25);
+}
+
+.lic-review {
+  background-color: var(--accent-amber-soft);
+  color: var(--accent-amber-text);
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+/* Bookmark / Compare icon buttons */
+.action-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.55rem;
+  padding: 0.32rem 0.6rem;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  transition: all 0.16s ease;
+}
+
+.action-pill-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background-color: var(--bg-elevated);
+}
+
+.action-pill-btn.is-starred {
+  background-color: var(--accent-amber-soft);
+  color: var(--accent-amber-text);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.action-pill-btn.is-compared {
+  background-color: var(--accent-sky-soft);
+  color: var(--accent-sky-text);
+  border-color: rgba(14, 165, 233, 0.48);
+}
+
+/* Floating Side-by-Side Compare Dock */
+.compare-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translate(-50%, 140%);
+  z-index: 45;
+  width: min(94vw, 780px);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-modal);
+  border-radius: 1rem;
+  padding: 0.85rem 1rem;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.compare-dock.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Compare Table */
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.compare-table th {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  width: 120px;
+}
+
