@@ -628,6 +628,24 @@
     return q.split(/\s+/).every((token) => haystack.includes(token));
   }
 
+  function currentSevenDayStars(project) {
+    return project.starSampleDate === META.lastUpdated && Number.isFinite(project.sevenDayStars)
+      ? project.sevenDayStars : null;
+  }
+
+  function formatSevenDayStars(project) {
+    const stars = currentSevenDayStars(project);
+    return stars === null ? "資料不足" : `${stars > 0 ? "+" : ""}${stars.toLocaleString("en-US")} Stars`;
+  }
+
+  function compareSevenDayStars(a, b) {
+    const left = currentSevenDayStars(a);
+    const right = currentSevenDayStars(b);
+    if (left === null && right !== null) return 1;
+    if (left !== null && right === null) return -1;
+    return (right ?? 0) - (left ?? 0) || a.name.localeCompare(b.name);
+  }
+
   function getFilteredProjects() {
     let list = PROJECTS.filter((p) => {
       if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
@@ -643,6 +661,8 @@
       list = [...list].sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1));
     } else if (state.sort === "fork-ratio-desc") {
       list = [...list].sort((a, b) => (b.forkRatio ?? -1) - (a.forkRatio ?? -1));
+    } else if (state.sort === "stars-7d-desc") {
+      list = list.sort(compareSevenDayStars);
     } else if (state.sort === "heat-desc") {
       list = [...list].sort((a, b) => (b.heatScore ?? 0) - (a.heatScore ?? 0));
     } else if (state.sort === "date-desc") {
@@ -782,7 +802,9 @@
         const isStarred = state.shortlist.has(p.id);
         const isCompared = state.compareIds.includes(p.id);
 
-        const dailyBadge = p.starSampleDate === META.lastUpdated && p.dailyStars > 0
+        const dailyBadge = state.sort === "stars-7d-desc"
+          ? `<span class="text-[11px] text-muted">近 7 日 ${formatSevenDayStars(p)}</span>`
+          : p.starSampleDate === META.lastUpdated && p.dailyStars > 0
           ? `<span class="badge-surge font-mono-num rounded-md px-2 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
           : "";
 
@@ -1295,9 +1317,7 @@
     `;
 
     dom.modalTitle.textContent = project.name;
-    const weekly = project.starSampleDate === META.lastUpdated ? project.sevenDayStars : null;
-    const weeklyLabel = Number.isFinite(weekly) ? `${weekly > 0 ? "+" : ""}${weekly.toLocaleString("en-US")} Stars` : "未知";
-    dom.modalHeatLine.textContent = `${project.heatLabel} · 近 7 日 ${weeklyLabel} · 收錄日期 ${project.addedDate} · 熱度指數 ${project.heatScore}/100`;
+    dom.modalHeatLine.textContent = `${project.heatLabel} · 近 7 日 ${formatSevenDayStars(project)} · 收錄日期 ${project.addedDate} · 熱度指數 ${project.heatScore}/100`;
     dom.modalGithubLink.href = project.url;
 
     renderModalBody(project);
