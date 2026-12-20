@@ -234,30 +234,42 @@ def classify_category(repo: dict[str, Any], today_dt: dt.date) -> str:
     return "熱門 Top 3"
 
 
+def record_star_sample(project: dict[str, Any], stars: Any, day: dt.date) -> None:
+    if type(stars) is not int or stars < 0:
+        return
+    today = day.isoformat()
+    yesterday = (day - dt.timedelta(days=1)).isoformat()
+    week_ago = (day - dt.timedelta(days=7)).isoformat()
+    samples = project.get("starSamples") or {}
+    if samples and max(samples) > today:
+        return
+    samples = {date: count for date, count in samples.items() if week_ago <= date <= today}
+    samples[today] = stars
+    daily = stars - samples[yesterday] if yesterday in samples else None
+    weekly = stars - samples[week_ago] if week_ago in samples else None
+    daily_label = f"{daily:+,}" if daily is not None else "未知"
+    project.update({
+        "stars": stars,
+        "starsDisplay": format_stars(stars),
+        "starSampleDate": today,
+        "starSamples": samples,
+        "dailyStars": daily,
+        "sevenDayStars": weekly,
+        "heatLabel": f"總星數 {stars:,}（{today} 同步；較前日 {daily_label}）",
+        "heatScore": compute_heat_score(stars, daily),
+    })
+
+
 def heuristic_enrich(
     repo: dict[str, Any], domain: str, category: str, today: str, today_dt: dt.date
 ) -> dict[str, Any]:
     full_name = repo["full_name"]
     desc = (repo.get("description") or "開源 AI 專案與開發者基礎設施。").strip()
     language = repo.get("language") or "Multi-language"
-    stars = int(repo.get("stargazers_count") or 0)
     topics = list(repo.get("topics") or [])[:5]
-    created_str = (repo.get("created_at") or "")[:10]
 
     arch_hint, value_hint = DOMAIN_CN_HINTS.get(domain, DOMAIN_CN_HINTS["開發工具"])
     telemetry = compute_health_telemetry(repo, today_dt)
-
-    try:
-        age_days = max(1, (today_dt - dt.date.fromisoformat(created_str)).days)
-    except Exception:
-        age_days = 30
-    est_daily = max(15, int(stars / age_days)) if age_days <= 30 else None
-
-    heat_label = (
-        f"近 {age_days} 日均增約 +{est_daily:,} Stars（總星數約 {stars:,}）"
-        if est_daily and est_daily >= 40
-        else f"總星數約 {stars:,}（GitHub Actions 每日自動收錄）"
-    )
 
     tags = [t for t in topics if len(t) <= 24][:4]
     if domain not in tags:
@@ -280,11 +292,12 @@ def heuristic_enrich(
         "domain": domain,
         "url": repo.get("html_url") or f"https://github.com/{full_name}",
         "avatarUrl": (repo.get("owner") or {}).get("avatar_url"),
-        "stars": stars,
-        "starsDisplay": format_stars(stars),
-        "dailyStars": est_daily if (est_daily and est_daily >= 40) else None,
-        "heatLabel": heat_label,
-        "heatScore": compute_heat_score(stars, est_daily if (est_daily and est_daily >= 40) else None),
+        "stars": None,
+        "starsDisplay": "未知",
+        "dailyStars": None,
+        "sevenDayStars": None,
+        "heatLabel": "星數資料不足",
+        "heatScore": compute_heat_score(None, None),
         "addedDate": today,
         "sourceBadge": f"{today} 自動追蹤",
         "coreFunction": f"{desc}（定位為「{domain}」領域之開源專案）。",
@@ -303,6 +316,7 @@ def heuristic_enrich(
         ],
     }
     entry.update(telemetry)
+    record_star_sample(entry, repo.get("stargazers_count"), today_dt)
     return entry
 
 
@@ -389,7 +403,8 @@ def refresh_existing_projects(
             continue
         try:
             info = github_request(f"/repos/{repo_name}", token=token)
-        except Exception:
+        except Exception as exc:
+            print(f"[warn] GitHub telemetry refresh failed for {repo_name}: {exc}", file=sys.stderr)
             continue
 
         avatar_url = (info.get("owner") or {}).get("avatar_url")
@@ -399,22 +414,11 @@ def refresh_existing_projects(
         telemetry = compute_health_telemetry(info, today_dt)
         proj.update(telemetry)
 
-        new_stars = info.get("stargazers_count")
-        if isinstance(new_stars, int) and new_stars > 0 and not preserve_curated_stars:
-            old_stars = proj.get("stars")
-            delta = (new_stars - old_stars) if isinstance(old_stars, int) else None
-            proj["stars"] = new_stars
-            proj["starsDisplay"] = format_stars(new_stars)
-
-            if delta is not None and delta >= 50:
-                proj["dailyStars"] = delta
-                proj["heatLabel"] = f"近期新增 +{delta:,} Stars（總星數約 {new_stars:,}）"
-                if proj.get("addedDate") != today and proj.get("category") != "熱門 Top 3":
-                    proj["category"] = "高熱延續"
-            elif delta is not None and delta > 0 and proj.get("addedDate") != today:
-                proj["heatLabel"] = f"總星數約 {new_stars:,}（{today} 同步）"
-
-            proj["heatScore"] = compute_heat_score(new_stars, proj.get("dailyStars"))
+        if not preserve_curated_stars:
+            record_star_sample(proj, info.get("stargazers_count"), today_dt)
+            if (proj.get("starSampleDate") == today and (proj.get("dailyStars") or 0) >= 50
+                    and proj.get("addedDate") != today and proj.get("category") != "熱門 Top 3"):
+                proj["category"] = "高熱延續"
 
         refreshed += 1
     return refreshed
@@ -475,14 +479,12 @@ def main() -> int:
     parser.add_argument("--skip-refresh", action="store_true", help="Skip refreshing existing repo telemetry")
     parser.add_argument("--telemetry-only", action="store_true", help="Only sync forks/license/pushedAt while keeping curated star labels")
     parser.add_argument("--dry-run", action="store_true", help="Preview updates without writing files")
-    parser.add_argument("--date", default=None, help="Override date YYYY-MM-DD (defaults to Asia/Taipei today)")
+    parser.add_argument("--date", default=None, help="Require this Asia/Taipei date (YYYY-MM-DD) for the live run")
     args = parser.parse_args()
 
-    today_dt = (
-        dt.date.fromisoformat(args.date)
-        if args.date
-        else dt.datetime.now(TAIPEI_TZ).date()
-    )
+    today_dt = dt.datetime.now(TAIPEI_TZ).date()
+    if args.date and args.date != today_dt.isoformat():
+        parser.error("--date must match today's Asia/Taipei date; GitHub returns live star counts")
     today = today_dt.isoformat()
 
     gh_token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")

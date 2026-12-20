@@ -226,7 +226,7 @@ def build_notebooklm_prompts_html(meta: dict[str, Any]) -> str:
 """
 
 
-def write_projects_csv(path: Path, projects: list[dict[str, Any]]) -> None:
+def write_projects_csv(path: Path, projects: list[dict[str, Any]], last_updated: str) -> None:
     headers = [
         "專案名稱",
         "分類",
@@ -272,7 +272,7 @@ def write_projects_csv(path: Path, projects: list[dict[str, Any]]) -> None:
                     p.get("domain", ""),
                     p.get("language", ""),
                     p.get("stars") if isinstance(p.get("stars"), int) else "",
-                    p.get("dailyStars") if isinstance(p.get("dailyStars"), int) else "",
+                    p.get("dailyStars") if p.get("starSampleDate") == last_updated and isinstance(p.get("dailyStars"), int) else "",
                     p.get("forks") if isinstance(p.get("forks"), int) else "",
                     p.get("forkRatio") if isinstance(p.get("forkRatio"), (int, float)) else "",
                     p.get("healthSignal", ""),
@@ -395,7 +395,7 @@ def main() -> int:
 
     doc_overview_path.write_text(build_overview_doc_html(meta, projects), encoding="utf-8")
     doc_prompts_path.write_text(build_notebooklm_prompts_html(meta), encoding="utf-8")
-    write_projects_csv(sheet_projects_path, projects)
+    write_projects_csv(sheet_projects_path, projects, last_updated)
     write_summary_csv(sheet_summary_path, meta, projects)
     snapshot_json_path.write_text(
         json.dumps({"meta": meta, "dimensions": dimensions, "projects": projects}, ensure_ascii=False, indent=2),

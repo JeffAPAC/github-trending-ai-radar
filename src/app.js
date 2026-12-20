@@ -372,7 +372,8 @@
       const sorted = [...PROJECTS].sort(
         (a, b) =>
           String(b.addedDate).localeCompare(String(a.addedDate)) ||
-          (b.dailyStars || 0) - (a.dailyStars || 0) ||
+          (b.starSampleDate === META.lastUpdated ? b.dailyStars ?? 0 : 0) -
+            (a.starSampleDate === META.lastUpdated ? a.dailyStars ?? 0 : 0) ||
           (b.heatScore || 0) - (a.heatScore || 0)
       );
       picks = sorted.slice(0, 4);
@@ -385,7 +386,7 @@
         const { owner, repo } = getOwnerAndRepo(p.name);
         const domainColor = DOMAIN_COLORS[p.domain] || "#10b981";
         const catClass = getCategoryBadgeClass(p.category);
-        const surgePill = p.dailyStars
+        const surgePill = p.starSampleDate === META.lastUpdated && p.dailyStars > 0
           ? `<span class="badge-surge font-mono-num rounded-md px-1.5 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
           : `<span class="health-pill ${getHealthPillClass(p.healthLevel)}">${escapeHtml(p.healthSignal || p.domain)}</span>`;
 
@@ -781,7 +782,7 @@
         const isStarred = state.shortlist.has(p.id);
         const isCompared = state.compareIds.includes(p.id);
 
-        const dailyBadge = p.dailyStars
+        const dailyBadge = p.starSampleDate === META.lastUpdated && p.dailyStars > 0
           ? `<span class="badge-surge font-mono-num rounded-md px-2 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
           : "";
 
@@ -1171,7 +1172,7 @@
         cells: selected.map(
           (p) =>
             `<span class="font-mono-num font-bold text-main">★ ${escapeHtml(p.starsDisplay)}</span>` +
-            (p.dailyStars ? ` <span class="badge-surge font-mono-num ml-1 rounded px-1.5 py-0.5 text-[11px]">+${p.dailyStars}/日</span>` : "")
+            (p.starSampleDate === META.lastUpdated && p.dailyStars > 0 ? ` <span class="badge-surge font-mono-num ml-1 rounded px-1.5 py-0.5 text-[11px]">+${p.dailyStars}/日</span>` : "")
         )
       },
       {
@@ -1294,7 +1295,9 @@
     `;
 
     dom.modalTitle.textContent = project.name;
-    dom.modalHeatLine.textContent = `${project.heatLabel} · 收錄日期 ${project.addedDate} · 熱度指數 ${project.heatScore}/100`;
+    const weekly = project.starSampleDate === META.lastUpdated ? project.sevenDayStars : null;
+    const weeklyLabel = Number.isFinite(weekly) ? `${weekly > 0 ? "+" : ""}${weekly.toLocaleString("en-US")} Stars` : "未知";
+    dom.modalHeatLine.textContent = `${project.heatLabel} · 近 7 日 ${weeklyLabel} · 收錄日期 ${project.addedDate} · 熱度指數 ${project.heatScore}/100`;
     dom.modalGithubLink.href = project.url;
 
     renderModalBody(project);
