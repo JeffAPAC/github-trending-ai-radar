@@ -7,7 +7,7 @@ GitHub Trending AI Radar — Dual-Mode Daily Auto-Fetcher (v3 with Health Teleme
    - 同步既有專案的真實健康度指標：Stars、Forks、Fork/Star 比（防刷星體檢）、Open Issues、
      License（授權合規標記）與 Last Pushed（維護活躍度）
    - 透過 GitHub Search API 探索近期竄紅 AI / Agent / LLM / 本地推論 / 資安 / 影音開源專案，
-     並套用反刷星過濾（高星但 Fork/Star 異常偏低者降權）
+     Fork/Star 偏低僅標記警示，不影響是否收錄或排序
    - 自動分類（熱門 Top 3 / 竄紅黑馬 / 高熱延續）、歸屬六大領域並產生繁體中文結構化卡片資料
 2. 強化模式（偵測到環境變數 GEMINI_API_KEY）：
    - 讀取候選專案 README 摘要，呼叫 Gemini API (gemini-2.5-flash) 產出深度繁中三段式解析、
@@ -127,8 +127,8 @@ def github_request(path: str, token: str | None = None) -> Any:
 
 
 def compute_health_telemetry(repo_info: dict[str, Any], today_dt: dt.date) -> dict[str, Any]:
-    stars = int(repo_info.get("stargazers_count") or 0)
-    forks = int(repo_info.get("forks_count") or 0)
+    stars = repo_info.get("stargazers_count")
+    forks = repo_info.get("forks_count")
     open_issues = int(repo_info.get("open_issues_count") or 0)
     pushed_at = (repo_info.get("pushed_at") or "")[:10]
     lic_obj = repo_info.get("license") or {}
@@ -136,7 +136,11 @@ def compute_health_telemetry(repo_info: dict[str, Any], today_dt: dt.date) -> di
     if license_spdx == "NOASSERTION":
         license_spdx = "Custom"
 
-    fork_ratio = round((forks / stars) * 100, 1) if stars > 0 else 0.0
+    fork_ratio = (
+        forks * 100 / stars
+        if isinstance(stars, int) and stars > 0 and isinstance(forks, int) and forks >= 0
+        else None
+    )
 
     days_since_push: int | None = None
     if pushed_at:
@@ -146,12 +150,15 @@ def compute_health_telemetry(repo_info: dict[str, Any], today_dt: dt.date) -> di
             days_since_push = None
 
     # Anti-hype & production readiness classification (informed by ICSE 2026 fake-star studies)
-    if fork_ratio >= 8.0 and (days_since_push is None or days_since_push <= 30):
+    if fork_ratio is None:
+        health_signal = "Fork 比未知"
+        health_level = "normal"
+    elif fork_ratio < 2.5:
+        health_signal = "低 Fork 比・宜核查"
+        health_level = "caution"
+    elif fork_ratio >= 8.0 and days_since_push is not None and days_since_push <= 30:
         health_signal = "實戰活躍"
         health_level = "strong"
-    elif stars >= 5000 and fork_ratio < 3.5:
-        health_signal = "高星低Fork・宜核查"
-        health_level = "caution"
     elif days_since_push is not None and days_since_push <= 14:
         health_signal = "高頻迭代"
         health_level = "active"
@@ -168,7 +175,7 @@ def compute_health_telemetry(repo_info: dict[str, Any], today_dt: dt.date) -> di
 
     return {
         "forks": forks,
-        "forkRatio": fork_ratio,
+        "forkRatio": round(fork_ratio, 2) if fork_ratio is not None else None,
         "openIssues": open_issues,
         "license": license_spdx,
         "licenseTier": license_tier,
@@ -446,24 +453,17 @@ def discover_trending_candidates(
                 continue
             if not (item.get("description") or "").strip():
                 continue
-            # Anti-hype filter: skip massive-star repos with suspiciously tiny fork ratio (< 2.5%)
-            stars = int(item.get("stargazers_count") or 0)
-            forks = int(item.get("forks_count") or 0)
-            if stars >= 8000 and (forks / max(1, stars)) < 0.025:
-                continue
             pool[full_name.lower()] = item
 
     def rank_key(repo: dict[str, Any]) -> float:
         stars = float(repo.get("stargazers_count") or 0)
-        forks = float(repo.get("forks_count") or 0)
         created_str = (repo.get("created_at") or "")[:10]
         try:
             age_days = max(1, (today_dt - dt.date.fromisoformat(created_str)).days)
         except Exception:
             age_days = 180
         velocity = stars / min(age_days, 120)
-        fork_health = min(1.3, 0.8 + (forks / max(1.0, stars)) * 2.5)
-        return (velocity * 0.75 + (stars ** 0.5) * 0.25) * fork_health
+        return velocity * 0.75 + (stars ** 0.5) * 0.25
 
     ranked = sorted(pool.values(), key=rank_key, reverse=True)
     return ranked[:max_new]

@@ -427,7 +427,7 @@
                 ${
                   typeof p.forkRatio === "number"
                     ? `<span class="font-mono-num text-[11px] text-muted" title="Fork / Star 實戰比">⑂ ${p.forkRatio}%</span>`
-                    : ""
+                    : `<span class="text-[11px] text-muted" title="Fork / Star 實戰比">⑂ 未知</span>`
                 }
               </div>
               ${surgePill}
@@ -1316,7 +1316,7 @@
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="surface-subtle rounded-xl p-3">
               <div class="text-[11px] text-muted">Fork / Star 實戰比</div>
-              <div class="font-mono-num mt-0.5 text-base font-bold text-main">${typeof project.forkRatio === "number" ? `${project.forkRatio}%` : "-"}</div>
+              <div class="font-mono-num mt-0.5 text-base font-bold text-main">${typeof project.forkRatio === "number" ? `${project.forkRatio}%` : "未知"}</div>
               <div class="text-[11px] text-muted">${typeof project.forks === "number" ? `${project.forks.toLocaleString("en-US")} Forks` : ""}</div>
             </div>
             <div class="surface-subtle rounded-xl p-3">
