@@ -7,7 +7,7 @@
  */
 
 window.RADAR_META = {
-  "lastUpdated": "2026-12-20",
+  "lastUpdated": "2026-12-21",
   "version": "1.0.0",
   "title": "GitHub Trending AI Radar & Project Fit Analyzer",
   "categories": [
@@ -261,6 +261,188 @@ window.RADAR_DIMENSIONS = [
 
 window.RADAR_PROJECTS = [
   {
+    "id": "anomalyco-opencode",
+    "name": "anomalyco/opencode",
+    "category": "高熱延續",
+    "language": "Rust",
+    "domain": "Agent Skills",
+    "url": "https://github.com/anomalyco/opencode",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/66570915?v=4",
+    "stars": 234852,
+    "starsDisplay": "23.5 萬+",
+    "dailyStars": null,
+    "sevenDayStars": null,
+    "heatLabel": "總星數 234,852（2026-12-21 同步；較前日 未知）",
+    "heatScore": 95,
+    "addedDate": "2026-12-21",
+    "sourceBadge": "2026-12-21 自動追蹤",
+    "coreFunction": "The open source coding agent.（定位為「Agent Skills」領域之開源專案）。",
+    "architecture": "主要以 Rust 實作；提供可標準化接入主流編碼代理的工作流擴充或技能規範。",
+    "valueAndUseCase": "適合正在建構 AI Agent 自動化管線、希望提升代理工具整合穩定度的研發團隊。",
+    "tags": [
+      "Agent Skills",
+      "Rust"
+    ],
+    "fitDimensions": {
+      "frontendUi": 4,
+      "docsReport": 5,
+      "videoMarketing": 2,
+      "securityCompliance": 5,
+      "localInference": 3,
+      "multiAgent": 10,
+      "contextToken": 7
+    },
+    "fitKeywords": [
+      "agent skills",
+      "rust",
+      "opencode"
+    ],
+    "whyFitSummary": "屬於「Agent Skills」高動能開源專案：The open source coding agent.",
+    "firstStep": "檢視 anomalyco/opencode 的 README 與範例設定，於獨立測試分支驗證與現有工作流的整合效果。",
+    "adoptionCheckpoints": [
+      "確認 anomalyco/opencode 的授權（MIT）與 Rust 執行環境依賴",
+      "以官方最小範例在沙箱環境跑通核心流程並量測延遲/成本",
+      "檢查憑證權限、資料隱私與團隊資安合規邊界",
+      "評估長期維護活躍度（最近推送日與 Issue 回應速度）再納入核心依賴"
+    ],
+    "forks": 32322,
+    "forkRatio": 13.76,
+    "openIssues": 4597,
+    "license": "MIT",
+    "licenseTier": "permissive",
+    "lastPushed": "2026-12-21",
+    "healthSignal": "實戰活躍",
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 234852
+    }
+  },
+  {
+    "id": "wrong-nebula-sculta",
+    "name": "wrong-nebula/sculta",
+    "category": "竄紅黑馬",
+    "language": "Rust",
+    "domain": "Agent Skills",
+    "url": "https://github.com/wrong-nebula/sculta",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/263823322?v=4",
+    "stars": 34291,
+    "starsDisplay": "34,291",
+    "dailyStars": null,
+    "sevenDayStars": null,
+    "heatLabel": "總星數 34,291（2026-12-21 同步；較前日 未知）",
+    "heatScore": 89,
+    "addedDate": "2026-12-21",
+    "sourceBadge": "2026-12-21 自動追蹤",
+    "coreFunction": "A 1.2 MB pure-Rust 3D modeling engine for AI agents, an independent alternative to headless Blender: B-rep modeling, CLI, and MCP server（定位為「Agent Skills」領域之開源專案）。",
+    "architecture": "主要以 Rust 實作；提供可標準化接入主流編碼代理的工作流擴充或技能規範。",
+    "valueAndUseCase": "適合正在建構 AI Agent 自動化管線、希望提升代理工具整合穩定度的研發團隊。",
+    "tags": [
+      "Agent Skills",
+      "3d",
+      "3mf",
+      "ai-agents",
+      "cad"
+    ],
+    "fitDimensions": {
+      "frontendUi": 4,
+      "docsReport": 5,
+      "videoMarketing": 2,
+      "securityCompliance": 5,
+      "localInference": 3,
+      "multiAgent": 10,
+      "contextToken": 7
+    },
+    "fitKeywords": [
+      "agent skills",
+      "rust",
+      "sculta",
+      "3d",
+      "3mf",
+      "ai-agents",
+      "cad",
+      "gltf"
+    ],
+    "whyFitSummary": "屬於「Agent Skills」高動能開源專案：A 1.2 MB pure-Rust 3D modeling engine for AI agents, an independent alternative to headless Blender: B-rep modeling, CLI, and MCP server",
+    "firstStep": "檢視 wrong-nebula/sculta 的 README 與範例設定，於獨立測試分支驗證與現有工作流的整合效果。",
+    "adoptionCheckpoints": [
+      "確認 wrong-nebula/sculta 的授權（GPL-3.0）與 Rust 執行環境依賴",
+      "以官方最小範例在沙箱環境跑通核心流程並量測延遲/成本",
+      "檢查憑證權限、資料隱私與團隊資安合規邊界",
+      "評估長期維護活躍度（最近推送日與 Issue 回應速度）再納入核心依賴"
+    ],
+    "forks": 2617,
+    "forkRatio": 7.63,
+    "openIssues": 316,
+    "license": "GPL-3.0",
+    "licenseTier": "review",
+    "lastPushed": "2026-12-21",
+    "healthSignal": "高頻迭代",
+    "healthLevel": "active",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 34291
+    }
+  },
+  {
+    "id": "ultraworkers-claw-code",
+    "name": "ultraworkers/claw-code",
+    "category": "高熱延續",
+    "language": "Rust",
+    "domain": "Agent Skills",
+    "url": "https://github.com/ultraworkers/claw-code",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/272961631?v=4",
+    "stars": 194240,
+    "starsDisplay": "19.4 萬+",
+    "dailyStars": null,
+    "sevenDayStars": null,
+    "heatLabel": "總星數 194,240（2026-12-21 同步；較前日 未知）",
+    "heatScore": 95,
+    "addedDate": "2026-12-21",
+    "sourceBadge": "2026-12-21 自動追蹤",
+    "coreFunction": "An agent-managed museum exhibit, built in Rust with Gajae-Code / LazyCodex — developed and maintained with no human intervention.（定位為「Agent Skills」領域之開源專案）。",
+    "architecture": "主要以 Rust 實作；提供可標準化接入主流編碼代理的工作流擴充或技能規範。",
+    "valueAndUseCase": "適合正在建構 AI Agent 自動化管線、希望提升代理工具整合穩定度的研發團隊。",
+    "tags": [
+      "Agent Skills",
+      "Rust"
+    ],
+    "fitDimensions": {
+      "frontendUi": 4,
+      "docsReport": 5,
+      "videoMarketing": 2,
+      "securityCompliance": 5,
+      "localInference": 3,
+      "multiAgent": 10,
+      "contextToken": 7
+    },
+    "fitKeywords": [
+      "agent skills",
+      "rust",
+      "claw-code"
+    ],
+    "whyFitSummary": "屬於「Agent Skills」高動能開源專案：An agent-managed museum exhibit, built in Rust with Gajae-Code / LazyCodex — developed and maintained with no human intervention.",
+    "firstStep": "檢視 ultraworkers/claw-code 的 README 與範例設定，於獨立測試分支驗證與現有工作流的整合效果。",
+    "adoptionCheckpoints": [
+      "確認 ultraworkers/claw-code 的授權（MIT）與 Rust 執行環境依賴",
+      "以官方最小範例在沙箱環境跑通核心流程並量測延遲/成本",
+      "檢查憑證權限、資料隱私與團隊資安合規邊界",
+      "評估長期維護活躍度（最近推送日與 Issue 回應速度）再納入核心依賴"
+    ],
+    "forks": 106542,
+    "forkRatio": 54.85,
+    "openIssues": 1,
+    "license": "MIT",
+    "licenseTier": "permissive",
+    "lastPushed": "2026-12-21",
+    "healthSignal": "實戰活躍",
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 194240
+    }
+  },
+  {
     "id": "walidboulanouar-freefall",
     "name": "walidboulanouar/freefall",
     "category": "竄紅黑馬",
@@ -268,11 +450,11 @@ window.RADAR_PROJECTS = [
     "domain": "Agent Skills",
     "url": "https://github.com/walidboulanouar/freefall",
     "avatarUrl": "https://avatars.githubusercontent.com/u/72222865?v=4",
-    "stars": 34089,
-    "starsDisplay": "34,089",
-    "dailyStars": 6817,
-    "heatLabel": "近 5 日均增約 +6,817 Stars（總星數約 34,089）",
-    "heatScore": 100,
+    "stars": 36568,
+    "starsDisplay": "36,568",
+    "dailyStars": null,
+    "heatLabel": "總星數 36,568（2026-12-21 同步；較前日 未知）",
+    "heatScore": 89,
     "addedDate": "2026-12-20",
     "sourceBadge": "2026-12-20 自動追蹤",
     "coreFunction": "The #1 open-source alternative to OpenAI Skydive. Talk, it clicks. Voice + screen agent for macOS that works with any model.（定位為「Agent Skills」領域之開源專案）。",
@@ -312,14 +494,19 @@ window.RADAR_PROJECTS = [
       "檢查憑證權限、資料隱私與團隊資安合規邊界",
       "評估長期維護活躍度（最近推送日與 Issue 回應速度）再納入核心依賴"
     ],
-    "forks": 5818,
-    "forkRatio": 17.1,
-    "openIssues": 2092,
+    "forks": 6211,
+    "forkRatio": 16.98,
+    "openIssues": 2223,
     "license": "MIT",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-18",
+    "lastPushed": "2026-12-21",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 36568
+    },
+    "sevenDayStars": null
   },
   {
     "id": "affaan-m-ecc",
@@ -329,10 +516,10 @@ window.RADAR_PROJECTS = [
     "domain": "Agent Skills",
     "url": "https://github.com/affaan-m/ECC",
     "avatarUrl": "https://avatars.githubusercontent.com/u/124439313?v=4",
-    "stars": 325205,
-    "starsDisplay": "32.5 萬+",
+    "stars": 325826,
+    "starsDisplay": "32.6 萬+",
     "dailyStars": null,
-    "heatLabel": "總星數約 325,205（GitHub Actions 每日自動收錄）",
+    "heatLabel": "總星數 325,826（2026-12-21 同步；較前日 未知）",
     "heatScore": 95,
     "addedDate": "2026-12-20",
     "sourceBadge": "2026-12-20 自動追蹤",
@@ -373,14 +560,19 @@ window.RADAR_PROJECTS = [
       "檢查憑證權限、資料隱私與團隊資安合規邊界",
       "評估長期維護活躍度（最近推送日與 Issue 回應速度）再納入核心依賴"
     ],
-    "forks": 47556,
-    "forkRatio": 14.6,
-    "openIssues": 206,
+    "forks": 47622,
+    "forkRatio": 14.62,
+    "openIssues": 199,
     "license": "MIT",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-19",
+    "lastPushed": "2026-12-20",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 325826
+    },
+    "sevenDayStars": null
   },
   {
     "id": "n8n-io-n8n",
@@ -390,10 +582,10 @@ window.RADAR_PROJECTS = [
     "domain": "Agent Skills",
     "url": "https://github.com/n8n-io/n8n",
     "avatarUrl": "https://avatars.githubusercontent.com/u/45487711?v=4",
-    "stars": 214705,
+    "stars": 214808,
     "starsDisplay": "21.5 萬+",
     "dailyStars": null,
-    "heatLabel": "總星數約 214,705（GitHub Actions 每日自動收錄）",
+    "heatLabel": "總星數 214,808（2026-12-21 同步；較前日 未知）",
     "heatScore": 95,
     "addedDate": "2026-12-20",
     "sourceBadge": "2026-12-20 自動追蹤",
@@ -434,14 +626,19 @@ window.RADAR_PROJECTS = [
       "檢查憑證權限、資料隱私與團隊資安合規邊界",
       "評估長期維護活躍度（最近推送日與 Issue 回應速度）再納入核心依賴"
     ],
-    "forks": 61898,
-    "forkRatio": 28.8,
-    "openIssues": 1149,
+    "forks": 61909,
+    "forkRatio": 28.82,
+    "openIssues": 1152,
     "license": "Custom",
     "licenseTier": "review",
-    "lastPushed": "2026-12-20",
+    "lastPushed": "2026-12-21",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 214808
+    },
+    "sevenDayStars": null
   },
   {
     "id": "leonxlnx-cinetic",
@@ -450,11 +647,11 @@ window.RADAR_PROJECTS = [
     "language": "TypeScript",
     "domain": "影音視覺",
     "url": "https://github.com/Leonxlnx/cinetic",
-    "stars": 5483,
-    "starsDisplay": "5,483",
-    "dailyStars": 1757,
-    "heatLabel": "近期新增 +1,757 Stars（總星數約 5,483）",
-    "heatScore": 93,
+    "stars": 7216,
+    "starsDisplay": "7,216",
+    "dailyStars": null,
+    "heatLabel": "總星數 7,216（2026-12-21 同步；較前日 未知）",
+    "heatScore": 82,
     "addedDate": "2026-12-19",
     "sourceBadge": "2026-12-19 焦點",
     "coreFunction": "讓 AI 編碼代理直接從程式碼與專案脈絡生成電影級產品發表短片與動態設計（Motion Design）。",
@@ -499,14 +696,19 @@ window.RADAR_PROJECTS = [
       "建立 15–45 秒短片驗收標準（解析度、字幕可讀性與轉場節奏）"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/219127460?v=4",
-    "forks": 351,
-    "forkRatio": 6.4,
-    "openIssues": 16,
+    "forks": 471,
+    "forkRatio": 6.53,
+    "openIssues": 22,
     "license": "MIT",
     "licenseTier": "permissive",
     "lastPushed": "2026-12-19",
     "healthSignal": "高頻迭代",
-    "healthLevel": "active"
+    "healthLevel": "active",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 7216
+    },
+    "sevenDayStars": null
   },
   {
     "id": "commaai-openpilot",
@@ -515,11 +717,11 @@ window.RADAR_PROJECTS = [
     "language": "Python",
     "domain": "開發工具",
     "url": "https://github.com/commaai/openpilot",
-    "stars": 66241,
-    "starsDisplay": "66,241",
-    "dailyStars": 497,
-    "heatLabel": "近期新增 +497 Stars（總星數約 66,241）",
-    "heatScore": 98,
+    "stars": 66396,
+    "starsDisplay": "66,396",
+    "dailyStars": null,
+    "heatLabel": "總星數 66,396（2026-12-21 同步；較前日 未知）",
+    "heatScore": 92,
     "addedDate": "2026-12-19",
     "sourceBadge": "2026-12-19 焦點",
     "coreFunction": "面向機器人與車輛的開源作業系統，支援 300+ 車型的進階駕駛輔助升級。",
@@ -562,14 +764,19 @@ window.RADAR_PROJECTS = [
       "評估模型權重授權與硬體安全監控（Safety Model）邊界"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/16128714?v=4",
-    "forks": 11642,
-    "forkRatio": 17.6,
-    "openIssues": 234,
+    "forks": 11660,
+    "forkRatio": 17.56,
+    "openIssues": 231,
     "license": "MIT",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-20",
+    "lastPushed": "2026-12-21",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 66396
+    },
+    "sevenDayStars": null
   },
   {
     "id": "fastrepl-anarlog",
@@ -578,11 +785,11 @@ window.RADAR_PROJECTS = [
     "language": "Rust",
     "domain": "開發工具",
     "url": "https://github.com/fastrepl/anarlog",
-    "stars": 11153,
-    "starsDisplay": "11,153",
-    "dailyStars": 723,
-    "heatLabel": "近期新增 +723 Stars（總星數約 11,153）",
-    "heatScore": 93,
+    "stars": 11921,
+    "starsDisplay": "11,921",
+    "dailyStars": null,
+    "heatLabel": "總星數 11,921（2026-12-21 同步；較前日 未知）",
+    "heatScore": 84,
     "addedDate": "2026-12-19",
     "sourceBadge": "2026-12-19 焦點",
     "coreFunction": "開源、本機優先的 AI 會議記事本，免機器人進會議室、本機 SQLite 儲存與自帶金鑰（BYOK）。",
@@ -629,14 +836,19 @@ window.RADAR_PROJECTS = [
       "告知與會者錄音/轉寫政策以符合企業內控與隱私法規"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/142983232?v=4",
-    "forks": 908,
-    "forkRatio": 8.1,
-    "openIssues": 19,
+    "forks": 942,
+    "forkRatio": 7.9,
+    "openIssues": 20,
     "license": "MIT",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-20",
-    "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "lastPushed": "2026-12-21",
+    "healthSignal": "高頻迭代",
+    "healthLevel": "active",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 11921
+    },
+    "sevenDayStars": null
   },
   {
     "id": "nvidia-physicsnemo",
@@ -645,11 +857,11 @@ window.RADAR_PROJECTS = [
     "language": "Python",
     "domain": "本地推論",
     "url": "https://github.com/NVIDIA/physicsnemo",
-    "stars": 4157,
-    "starsDisplay": "4,157",
-    "dailyStars": 396,
-    "heatLabel": "近期新增 +396 Stars（總星數約 4,157）",
-    "heatScore": 83,
+    "stars": 4338,
+    "starsDisplay": "4,338",
+    "dailyStars": null,
+    "heatLabel": "總星數 4,338（2026-12-21 同步；較前日 未知）",
+    "heatScore": 80,
     "addedDate": "2026-12-19",
     "sourceBadge": "2026-12-19 焦點",
     "coreFunction": "面向物理 AI（Physics-AI）模型的開源研究、訓練與部署框架。",
@@ -692,14 +904,19 @@ window.RADAR_PROJECTS = [
       "規劃訓練管線與推論封裝（ONNX/TensorRT）以對接工程端"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/1728152?v=4",
-    "forks": 909,
-    "forkRatio": 21.9,
-    "openIssues": 160,
+    "forks": 921,
+    "forkRatio": 21.23,
+    "openIssues": 161,
     "license": "Apache-2.0",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-19",
+    "lastPushed": "2026-12-21",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 4338
+    },
+    "sevenDayStars": null
   },
   {
     "id": "openai-plugins",
@@ -708,11 +925,11 @@ window.RADAR_PROJECTS = [
     "language": "JavaScript",
     "domain": "Agent Skills",
     "url": "https://github.com/openai/plugins",
-    "stars": 12298,
-    "starsDisplay": "12,298",
-    "dailyStars": 1198,
-    "heatLabel": "近期新增 +1,198 Stars（總星數約 12,298）",
-    "heatScore": 96,
+    "stars": 12480,
+    "starsDisplay": "12,480",
+    "dailyStars": null,
+    "heatLabel": "總星數 12,480（2026-12-21 同步；較前日 未知）",
+    "heatScore": 85,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "OpenAI 官方 Codex 外掛範例與市集清單庫，展示設計工具、筆記、自動化流程的擴充方式。",
@@ -756,14 +973,19 @@ window.RADAR_PROJECTS = [
       "建立內部外掛測試腳本，確保跨開發者環境一致載入"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/14957082?v=4",
-    "forks": 1443,
-    "forkRatio": 11.7,
-    "openIssues": 114,
+    "forks": 1461,
+    "forkRatio": 11.71,
+    "openIssues": 115,
     "license": "未標註",
     "licenseTier": "unknown",
     "lastPushed": "2026-12-18",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 12480
+    },
+    "sevenDayStars": null
   },
   {
     "id": "heygen-com-hyperframes",
@@ -772,11 +994,11 @@ window.RADAR_PROJECTS = [
     "language": "TypeScript / HTML",
     "domain": "影音視覺",
     "url": "https://github.com/heygen-com/hyperframes",
-    "stars": 110648,
+    "stars": 111130,
     "starsDisplay": "11.1 萬+",
-    "dailyStars": 4648,
-    "heatLabel": "近期新增 +4,648 Stars（總星數約 110,648）",
-    "heatScore": 100,
+    "dailyStars": null,
+    "heatLabel": "總星數 111,130（2026-12-21 同步；較前日 未知）",
+    "heatScore": 94,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "開源 AI 影片編輯器，支援以 HTML/CSS/JS 編寫動態畫面並渲染為 MP4，內建 450+ 組件、CLI、10 項代理技能與 Studio 介面。",
@@ -822,14 +1044,19 @@ window.RADAR_PROJECTS = [
       "將影片腳本納入 Git 版本控管，實現像改程式碼一樣修改影片"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/65394575?v=4",
-    "forks": 10334,
-    "forkRatio": 9.3,
-    "openIssues": 288,
+    "forks": 10394,
+    "forkRatio": 9.35,
+    "openIssues": 300,
     "license": "Apache-2.0",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-20",
+    "lastPushed": "2026-12-21",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 111130
+    },
+    "sevenDayStars": null
   },
   {
     "id": "mksglu-context-mode",
@@ -838,11 +1065,11 @@ window.RADAR_PROJECTS = [
     "language": "JavaScript",
     "domain": "上下文與記憶",
     "url": "https://github.com/mksglu/context-mode",
-    "stars": 42944,
-    "starsDisplay": "42,944",
-    "dailyStars": 1944,
-    "heatLabel": "近期新增 +1,944 Stars（總星數約 42,944）",
-    "heatScore": 100,
+    "stars": 43329,
+    "starsDisplay": "43,329",
+    "dailyStars": null,
+    "heatLabel": "總星數 43,329（2026-12-21 同步；較前日 未知）",
+    "heatScore": 90,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "將編碼代理執行指令、讀檔或抓網頁時產生的龐大原始輸出移出主上下文視窗，改為本機索引與按需檢索。",
@@ -889,14 +1116,19 @@ window.RADAR_PROJECTS = [
       "追蹤一週內平均單任務 Token 降幅與代理回覆準確度變化"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/6067714?v=4",
-    "forks": 2830,
-    "forkRatio": 6.6,
-    "openIssues": 35,
+    "forks": 2855,
+    "forkRatio": 6.59,
+    "openIssues": 67,
     "license": "Custom",
     "licenseTier": "review",
-    "lastPushed": "2026-12-20",
+    "lastPushed": "2026-12-21",
     "healthSignal": "高頻迭代",
-    "healthLevel": "active"
+    "healthLevel": "active",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 43329
+    },
+    "sevenDayStars": null
   },
   {
     "id": "cloudflare-security-audit-skill",
@@ -905,11 +1137,11 @@ window.RADAR_PROJECTS = [
     "language": "JavaScript / Skill",
     "domain": "資安紅隊",
     "url": "https://github.com/cloudflare/security-audit-skill",
-    "stars": 89026,
-    "starsDisplay": "89,026",
-    "dailyStars": 2096,
-    "heatLabel": "近期新增 +2,096 Stars（總星數約 89,026）",
-    "heatScore": 100,
+    "stars": 89242,
+    "starsDisplay": "89,242",
+    "dailyStars": null,
+    "heatLabel": "總星數 89,242（2026-12-21 同步；較前日 未知）",
+    "heatScore": 93,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "多階段程式碼資安稽核技能，產出包含攻擊路徑、影響評估、修復建議與獨立查核判定的結構化報告。",
@@ -956,14 +1188,19 @@ window.RADAR_PROJECTS = [
       "定期比對誤報清單並微調專案專屬安全假設說明"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/314135?v=4",
-    "forks": 6136,
+    "forks": 6155,
     "forkRatio": 6.9,
     "openIssues": 36,
     "license": "MIT",
     "licenseTier": "permissive",
     "lastPushed": "2026-12-17",
     "healthSignal": "高頻迭代",
-    "healthLevel": "active"
+    "healthLevel": "active",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 89242
+    },
+    "sevenDayStars": null
   },
   {
     "id": "dietrichgebert-ponytail",
@@ -972,11 +1209,11 @@ window.RADAR_PROJECTS = [
     "language": "JavaScript / Skill",
     "domain": "Agent Skills",
     "url": "https://github.com/DietrichGebert/ponytail",
-    "stars": 216719,
+    "stars": 217289,
     "starsDisplay": "21.7 萬+",
-    "dailyStars": 6719,
-    "heatLabel": "近期新增 +6,719 Stars（總星數約 216,719）",
-    "heatScore": 100,
+    "dailyStars": null,
+    "heatLabel": "總星數 217,289（2026-12-21 同步；較前日 未知）",
+    "heatScore": 95,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "引導 Coding Agent 避免過度設計與冗餘程式碼，支援強度切換、債務註解追蹤與多輪 PR 審查。",
@@ -1021,14 +1258,19 @@ window.RADAR_PROJECTS = [
       "追蹤導入前後的 PR 變更行數與 Review 往返次數"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/137048761?v=4",
-    "forks": 12753,
-    "forkRatio": 5.9,
-    "openIssues": 445,
+    "forks": 12805,
+    "forkRatio": 5.89,
+    "openIssues": 447,
     "license": "MIT",
     "licenseTier": "permissive",
     "lastPushed": "2026-12-14",
     "healthSignal": "高頻迭代",
-    "healthLevel": "active"
+    "healthLevel": "active",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 217289
+    },
+    "sevenDayStars": null
   },
   {
     "id": "cathrynlavery-diagram-design",
@@ -1037,11 +1279,11 @@ window.RADAR_PROJECTS = [
     "language": "HTML / SVG",
     "domain": "影音視覺",
     "url": "https://github.com/cathrynlavery/diagram-design",
-    "stars": 83041,
-    "starsDisplay": "83,041",
-    "dailyStars": 4531,
-    "heatLabel": "近期新增 +4,531 Stars（總星數約 83,041）",
-    "heatScore": 100,
+    "stars": 83261,
+    "starsDisplay": "83,261",
+    "dailyStars": null,
+    "heatLabel": "總星數 83,261（2026-12-21 同步；較前日 未知）",
+    "heatScore": 93,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "支援 54 種圖表類型的代理設計技能，產出無陰影、編輯排版級的自包含 HTML 與 SVG 圖表。",
@@ -1088,14 +1330,19 @@ window.RADAR_PROJECTS = [
       "將原始定義檔與輸出 SVG 並存於文件庫以便版本追蹤"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/50469282?v=4",
-    "forks": 5712,
-    "forkRatio": 6.9,
-    "openIssues": 38,
+    "forks": 5731,
+    "forkRatio": 6.88,
+    "openIssues": 39,
     "license": "MIT",
     "licenseTier": "permissive",
     "lastPushed": "2026-12-19",
     "healthSignal": "高頻迭代",
-    "healthLevel": "active"
+    "healthLevel": "active",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 83261
+    },
+    "sevenDayStars": null
   },
   {
     "id": "rindig-icm-architect",
@@ -1104,11 +1351,11 @@ window.RADAR_PROJECTS = [
     "language": "Python / Skill",
     "domain": "上下文與記憶",
     "url": "https://github.com/RinDig/icm-architect",
-    "stars": 13747,
-    "starsDisplay": "13,747",
-    "dailyStars": 3847,
-    "heatLabel": "近期新增 +3,847 Stars（總星數約 13,747）",
-    "heatScore": 97,
+    "stars": 14295,
+    "starsDisplay": "14,295",
+    "dailyStars": null,
+    "heatLabel": "總星數 14,295（2026-12-21 同步；較前日 未知）",
+    "heatScore": 85,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "將任何流程、構想或問題設計為「以資料夾結構作為 Agent 架構」的 ICM 工作區，或重構既有目錄。",
@@ -1153,14 +1400,19 @@ window.RADAR_PROJECTS = [
       "為敏感或唯讀區段明確標註代理存取邊界"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/173111614?v=4",
-    "forks": 1143,
-    "forkRatio": 8.3,
-    "openIssues": 41,
+    "forks": 1184,
+    "forkRatio": 8.28,
+    "openIssues": 43,
     "license": "MIT",
     "licenseTier": "permissive",
     "lastPushed": "2026-10-24",
     "healthSignal": "社群觀察",
-    "healthLevel": "normal"
+    "healthLevel": "normal",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 14295
+    },
+    "sevenDayStars": null
   },
   {
     "id": "niko1221-strata",
@@ -1169,11 +1421,11 @@ window.RADAR_PROJECTS = [
     "language": "C++",
     "domain": "本地推論",
     "url": "https://github.com/Niko1221/Strata",
-    "stars": 66456,
-    "starsDisplay": "66,456",
-    "dailyStars": 9456,
-    "heatLabel": "近期新增 +9,456 Stars（總星數約 66,456）",
-    "heatScore": 100,
+    "stars": 66954,
+    "starsDisplay": "66,954",
+    "dailyStars": null,
+    "heatLabel": "總星數 66,954（2026-12-21 同步；較前日 未知）",
+    "heatScore": 92,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "讓消費級硬體（NVIDIA/AMD/Intel/Apple Silicon）一鍵運行大型/MoE 模型的本地推論引擎。",
@@ -1220,14 +1472,19 @@ window.RADAR_PROJECTS = [
       "區分「日常草稿走本機、關鍵推理走雲端」的混合路由策略"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/86886444?v=4",
-    "forks": 7405,
-    "forkRatio": 11.1,
-    "openIssues": 3076,
+    "forks": 7486,
+    "forkRatio": 11.18,
+    "openIssues": 3136,
     "license": "MIT",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-19",
+    "lastPushed": "2026-12-20",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 66954
+    },
+    "sevenDayStars": null
   },
   {
     "id": "justvugg-colibri",
@@ -1236,11 +1493,11 @@ window.RADAR_PROJECTS = [
     "language": "C",
     "domain": "本地推論",
     "url": "https://github.com/JustVugg/colibri",
-    "stars": 57234,
-    "starsDisplay": "57,234",
-    "dailyStars": 4234,
-    "heatLabel": "近期新增 +4,234 Stars（總星數約 57,234）",
-    "heatScore": 100,
+    "stars": 57307,
+    "starsDisplay": "57,307",
+    "dailyStars": null,
+    "heatLabel": "總星數 57,307（2026-12-21 同步；較前日 未知）",
+    "heatScore": 91,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "純 C 編寫的 MoE 大模型分層推論引擎，支援 CLI、網頁介面與 MCP 伺服器。",
@@ -1286,14 +1543,19 @@ window.RADAR_PROJECTS = [
       "評估模型檔案儲存空間需求並規劃獨立快取目錄"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/13022503?v=4",
-    "forks": 6909,
-    "forkRatio": 12.1,
-    "openIssues": 322,
+    "forks": 6920,
+    "forkRatio": 12.08,
+    "openIssues": 314,
     "license": "Apache-2.0",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-19",
+    "lastPushed": "2026-12-21",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 57307
+    },
+    "sevenDayStars": null
   },
   {
     "id": "infisical-infisical",
@@ -1302,11 +1564,11 @@ window.RADAR_PROJECTS = [
     "language": "TypeScript",
     "domain": "資安紅隊",
     "url": "https://github.com/Infisical/infisical",
-    "stars": 34311,
-    "starsDisplay": "34,311",
-    "dailyStars": 1285,
-    "heatLabel": "近期新增 +1,285 Stars（總星數約 34,311）",
-    "heatScore": 100,
+    "stars": 34344,
+    "starsDisplay": "34,344",
+    "dailyStars": null,
+    "heatLabel": "總星數 34,344（2026-12-21 同步；較前日 未知）",
+    "heatScore": 89,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "開源機密資訊、憑證、存取權限與 AI Agent 安全治理平台。",
@@ -1354,14 +1616,19 @@ window.RADAR_PROJECTS = [
       "開啟異常存取告警與定期稽核日誌檢視流程"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/107880645?v=4",
-    "forks": 2771,
-    "forkRatio": 8.1,
-    "openIssues": 957,
+    "forks": 2773,
+    "forkRatio": 8.07,
+    "openIssues": 958,
     "license": "Custom",
     "licenseTier": "review",
-    "lastPushed": "2026-12-19",
+    "lastPushed": "2026-12-21",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 34344
+    },
+    "sevenDayStars": null
   },
   {
     "id": "hkuds-cli-anything",
@@ -1370,11 +1637,11 @@ window.RADAR_PROJECTS = [
     "language": "Python",
     "domain": "Agent Skills",
     "url": "https://github.com/HKUDS/CLI-Anything",
-    "stars": 74805,
-    "starsDisplay": "74,805",
-    "dailyStars": 2805,
-    "heatLabel": "近期新增 +2,805 Stars（總星數約 74,805）",
-    "heatScore": 100,
+    "stars": 75028,
+    "starsDisplay": "75,028",
+    "dailyStars": null,
+    "heatLabel": "總星數 75,028（2026-12-21 同步；較前日 未知）",
+    "heatScore": 93,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "將原本依賴 GUI 的軟體轉化為支援 JSON 輸出且可被 AI 代理調用的原生 CLI 與 `SKILL.md`。",
@@ -1420,14 +1687,19 @@ window.RADAR_PROJECTS = [
       "將生成的 `SKILL.md` 納入團隊技能庫並撰寫整合回歸測試"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/118165258?v=4",
-    "forks": 6868,
-    "forkRatio": 9.2,
-    "openIssues": 443,
+    "forks": 6884,
+    "forkRatio": 9.18,
+    "openIssues": 442,
     "license": "Apache-2.0",
     "licenseTier": "permissive",
     "lastPushed": "2026-11-20",
-    "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthSignal": "社群觀察",
+    "healthLevel": "normal",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 75028
+    },
+    "sevenDayStars": null
   },
   {
     "id": "firecrawl-firecrawl",
@@ -1436,11 +1708,11 @@ window.RADAR_PROJECTS = [
     "language": "TypeScript / Python",
     "domain": "上下文與記憶",
     "url": "https://github.com/firecrawl/firecrawl",
-    "stars": 222035,
+    "stars": 222405,
     "starsDisplay": "22.2 萬+",
-    "dailyStars": 5877,
-    "heatLabel": "近期新增 +5,877 Stars（總星數約 222,035）",
-    "heatScore": 100,
+    "dailyStars": null,
+    "heatLabel": "總星數 222,405（2026-12-21 同步；較前日 未知）",
+    "heatScore": 95,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "面向 LLM 與 AI Agent 的網頁爬取與多來源結構化資料擷取基建。",
@@ -1488,14 +1760,19 @@ window.RADAR_PROJECTS = [
       "評估雲端 API 與自託管部署的延遲及資料駐留需求"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/135057108?v=4",
-    "forks": 11689,
-    "forkRatio": 5.3,
-    "openIssues": 1028,
+    "forks": 11703,
+    "forkRatio": 5.26,
+    "openIssues": 1042,
     "license": "AGPL-3.0",
     "licenseTier": "review",
     "lastPushed": "2026-12-20",
     "healthSignal": "高頻迭代",
-    "healthLevel": "active"
+    "healthLevel": "active",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 222405
+    },
+    "sevenDayStars": null
   },
   {
     "id": "mvanhorn-last30days-skill",
@@ -1504,11 +1781,11 @@ window.RADAR_PROJECTS = [
     "language": "Python",
     "domain": "上下文與記憶",
     "url": "https://github.com/mvanhorn/last30days-skill",
-    "stars": 85938,
-    "starsDisplay": "85,938",
-    "dailyStars": 5772,
-    "heatLabel": "近期新增 +5,772 Stars（總星數約 85,938）",
-    "heatScore": 100,
+    "stars": 86228,
+    "starsDisplay": "86,228",
+    "dailyStars": null,
+    "heatLabel": "總星數 86,228（2026-12-21 同步；較前日 未知）",
+    "heatScore": 93,
     "addedDate": "2026-12-15",
     "sourceBadge": "近期精選基建",
     "coreFunction": "平行檢索過去 30 天 Reddit、X、YouTube、HN 與 Polymarket 的主題調研技能。",
@@ -1555,14 +1832,19 @@ window.RADAR_PROJECTS = [
       "排程每週自動產出一次摘要，避免高頻重複查詢"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/455140?v=4",
-    "forks": 7794,
-    "forkRatio": 9.1,
-    "openIssues": 18,
+    "forks": 7825,
+    "forkRatio": 9.07,
+    "openIssues": 23,
     "license": "MIT",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-19",
+    "lastPushed": "2026-12-20",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 86228
+    },
+    "sevenDayStars": null
   },
   {
     "id": "backnotprop-plannotator",
@@ -1571,10 +1853,10 @@ window.RADAR_PROJECTS = [
     "language": "TypeScript",
     "domain": "開發工具",
     "url": "https://github.com/backnotprop/plannotator",
-    "stars": 17603,
-    "starsDisplay": "17,603",
+    "stars": 17638,
+    "starsDisplay": "17,638",
     "dailyStars": null,
-    "heatLabel": "2026-12 持續高頻更新",
+    "heatLabel": "總星數 17,638（2026-12-21 同步；較前日 未知）",
     "heatScore": 86,
     "addedDate": "2026-12-18",
     "sourceBadge": "近期精選基建",
@@ -1621,14 +1903,19 @@ window.RADAR_PROJECTS = [
       "評估審閱記錄是否需隨 PR 一併存檔以利事後追溯"
     ],
     "avatarUrl": "https://avatars.githubusercontent.com/u/7244317?v=4",
-    "forks": 1426,
+    "forks": 1429,
     "forkRatio": 8.1,
-    "openIssues": 188,
+    "openIssues": 196,
     "license": "Apache-2.0",
     "licenseTier": "permissive",
-    "lastPushed": "2026-12-20",
+    "lastPushed": "2026-12-21",
     "healthSignal": "實戰活躍",
-    "healthLevel": "strong"
+    "healthLevel": "strong",
+    "starSampleDate": "2026-12-21",
+    "starSamples": {
+      "2026-12-21": 17638
+    },
+    "sevenDayStars": null
   }
 ];
 
