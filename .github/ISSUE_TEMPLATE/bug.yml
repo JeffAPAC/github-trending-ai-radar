@@ -1,0 +1,19 @@
+name: 回報錯誤
+description: 分類錯、解析不對、數字怪怪的、頁面壞掉
+title: "錯誤："
+labels: [bug]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: 哪個專案或哪個區塊
+      placeholder: 例如：openai/codex 的解析、適配度分析器
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 哪裡錯了，正確的應該是什麼
+      description: 可以附截圖。
+    validations:
+      required: true

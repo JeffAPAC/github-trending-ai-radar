@@ -1,75 +1,135 @@
-# GitHub Trending AI Radar & Project Fit Analyzer
+<div align="center">
 
-一個零建置步驟（Zero-Build）、部署於 **GitHub Pages** 並搭配 **GitHub Actions 每日自動排程**的單頁式互動儀表板，用於追蹤每日 GitHub Trending AI 開源熱點與高價值代理基建，並協助團隊即時評估與自身專案的適配度。
+# GitHub Trending AI Radar
 
-## 核心功能與視覺特色
+**每天早上 8 點，自動整理 GitHub 上正在竄紅的 AI 開源專案，再告訴你哪幾個最適合你的專案。**
 
-1. **Hero 總覽、互動圓環圖與最新焦點橫幅（Daily Spotlight）**
-   - 顯示最後更新日期、總收錄專案數、累計追蹤星數與分類比例，並內建純 SVG「領域分佈圓環圖」與「星數排行長條圖」。
-   - **最新焦點精選橫幅**以組織真實 GitHub 頭像、領域色條與日增星數徽章突顯最新趨勢專案。日增與近 7 日增量只使用台灣日期對應的實測快照；缺基準日顯示未知，同一天重跑更新該日快照。
-2. **多維度篩選與即時搜尋**
-   - 支援依「分類（全部 / 熱門 Top 3 / 竄紅黑馬 / 高熱延續）」、「領域標籤（6 大 AI 領域）」、今日焦點、關鍵字搜尋與多種排序方式即時過濾。近 7 日 Stars 排序會把缺值或未同步的專案放在所有實測值之後，實測值包含 0 或負成長。
-3. **Bento Grid 專案卡片牆與導入檢查點 Modal**
-   - 每張卡片整合 GitHub 組織頭像、語言標籤、分類徽章、視覺化熱度條與三段式結構化解析（核心功能、實現原理與操作交互、核心價值與適用場景）。
-   - 點擊「展開詳情與檢查點」開啟 Modal，提供 7 維度能力側寫與可勾選保存（`localStorage`）的導入檢查清單。
-4. **專案適配度分析器（含七維 SVG 雷達圖）**
-   - 內建 4 組情境範例（B2B 招募科技新創、AI Agent 工作流、技術支援自動化、本機隱私與研發模擬），亦支援自由輸入專案描述與手動維度加權。
-   - 即時繪製 **七維需求重心雷達圖（Spider Chart）** 與 **Top 5 評分條形圖**，列出「為什麼適合」與「建議的第一步」。
-5. **每日自動排程更新（雙模式 GitHub Actions）**
-   - 透過 [`.github/workflows/daily-radar.yml`](.github/workflows/daily-radar.yml) 每天台灣時間 **08:00（UTC 00:00）** 自動執行：
-     - **預設免費模式（零外部 Key）**：使用內建 `GITHUB_TOKEN` 同步既有專案星數與日增動能、自動發掘最新 AI 熱榜並歸類，隨後自動提交並重新部署 GitHub Pages。
-     - **Gemini 深度解析模式（選用）**：只要在 Repository **Settings → Secrets and variables → Actions** 新增 `GEMINI_API_KEY`，每日自動收錄新專案時將額外讀取 README 並以 `gemini-2.5-flash` 產出深度繁中三段式解析與導入檢查點（若未設定或額度受限則自動降級回規則模板，排程零中斷）。
+[![每日更新](https://github.com/JeffAPAC/github-trending-ai-radar/actions/workflows/daily-radar.yml/badge.svg)](https://github.com/JeffAPAC/github-trending-ai-radar/actions/workflows/daily-radar.yml)
+[![測試](https://github.com/JeffAPAC/github-trending-ai-radar/actions/workflows/tests.yml/badge.svg)](https://github.com/JeffAPAC/github-trending-ai-radar/actions/workflows/tests.yml)
+[![GitHub stars](https://img.shields.io/github/stars/JeffAPAC/github-trending-ai-radar?style=flat&color=0f7a5c)](https://github.com/JeffAPAC/github-trending-ai-radar/stargazers)
+[![最後更新](https://img.shields.io/github/last-commit/JeffAPAC/github-trending-ai-radar?label=最後更新)](https://github.com/JeffAPAC/github-trending-ai-radar/commits/main)
+![免建置](https://img.shields.io/badge/免建置-純靜態網頁-1c2a5c)
+[![歡迎 PR](https://img.shields.io/badge/PR-歡迎-b94a14)](CONTRIBUTING.md)
 
----
+### [打開今天的雷達](https://jeffapac.github.io/github-trending-ai-radar/)
 
-## 專案結構
+[功能](#功能) · [自己做一份](#自己做一份) · [它怎麼運作](#它怎麼運作) · [限制](#先知道這些限制) · [參與](#一起讓它更好) · [English](README.en.md)
+
+[![雷達首頁：左邊是收錄專案數與星數統計，右邊是 AI 領域分佈圓環圖，下面是今日焦點卡片](docs/screenshot.jpg)](https://jeffapac.github.io/github-trending-ai-radar/)
+
+</div>
+
+## 為什麼做這個
+
+GitHub Trending 每天都在換，AI 專案又多又雜。光看星數分不出哪些是真的有人在用、哪些是刷出來的，更看不出跟自己手上的專案合不合。
+
+這個雷達每天自動做三件事：
+
+1. **收錄**：從 GitHub 搜尋近期竄紅的 AI、Agent、MCP、本地推論專案，排除封存、Fork 和沒有說明的 repo。
+2. **體檢**：同步星數、日增量、近 7 日成長、Fork/Star 比、授權與最近推送日，標出「實戰活躍」或「需注意授權」。
+3. **配對**：輸入你的專案需求，用七個面向的雷達圖排出最適合導入的前 5 名，附「為什麼適合」和「建議的第一步」。
+
+## 功能
+
+| 功能 | 說明 |
+| :-- | :-- |
+| 總覽統計 | 收錄數、累計星數、分類比例，領域分佈圓環圖與星數排行 |
+| 今日焦點 | 當天新收錄的專案，附組織頭像、領域色條與日增星數 |
+| 專案雷達牆 | 依分類、領域、關鍵字篩選，可用星數、近 7 日成長、Fork/Star 比、熱度排序 |
+| 三段式解析 | 每個專案拆成「核心功能」「實現原理與操作」「核心價值與適用場景」 |
+| 導入檢查點 | 點開專案看七維能力側寫，勾選的檢查清單會留在你的瀏覽器 |
+| 收藏與對比 | 把專案加入收藏或並排比較，只存在你的瀏覽器 |
+| 商用友善篩選 | 一鍵只看 MIT、Apache-2.0 等可商用授權 |
+| 適配度分析器 | 4 組情境範例或自由輸入需求，畫出七維雷達圖與 Top 5 評分 |
+
+日增與近 7 日增量只用台灣日期對應的實測快照計算；缺基準日顯示「未知」，不會用估計值補。
+
+## 自己做一份
+
+不用伺服器、不用安裝套件、不用 API 金鑰，GitHub 免費方案就夠。
+
+1. 按右上角 **Fork**。
+2. 到你的 repo 的 **Actions** 頁按下啟用。Fork 來的排程預設是關的。
+3. 到 **Settings → Pages**，Source 選 **GitHub Actions**。
+4. 回 **Actions → Daily AI Radar Update & GitHub Pages Deploy → Run workflow** 跑第一次。幾分鐘後，網站就在 `https://你的帳號.github.io/github-trending-ai-radar/`。
+
+### 選用：讓 Gemini 寫深度解析
+
+沒有金鑰時，新專案的解析由規則模板產生。加上免費的 Gemini 金鑰後，每天收錄的新專案會先讀 README，再寫繁體中文三段式解析與導入檢查點。
+
+1. 到 [Google AI Studio](https://aistudio.google.com/apikey) 建立金鑰。
+2. 在你的 repo 開 **Settings → Secrets and variables → Actions → New repository secret**，名稱填 `GEMINI_API_KEY`。
+
+額度用完或呼叫失敗時，會自動退回規則模板，排程不會中斷。
+
+## 它怎麼運作
+
+```text
+GitHub Actions：每天 00:00 UTC（台灣時間 08:00）
+  ├─ 同步既有專案   星數、Fork、授權、最近推送日（內建 GITHUB_TOKEN）
+  ├─ 發掘新專案     GitHub 搜尋近 30 天建立、近 7 天活躍的 AI 專案，依成長速度排序
+  ├─ 解析           有 GEMINI_API_KEY 就讀 README 寫深度解析，沒有就用規則模板
+  ├─ 寫回           src/data/projects.js 與 src/data/ai_digest.md，自動 commit
+  └─ 部署           整個 repo 直接發布到 GitHub Pages
+```
+
+前端是純靜態網頁：`index.html` 搭配 `src/app.js`、`src/styles.css`，圖表全部用 SVG 手繪，不需要建置步驟。
+
+### 專案結構
 
 ```text
 github-trending-ai-radar/
-├── .github/workflows/
-│   └── daily-radar.yml         # 每日 08:00 TST 自動更新資料 + 自動部署 GitHub Pages
-├── index.html                  # 單頁式主畫面（Tailwind CSS CDN + 語意化 HTML）
+├── index.html                  # 單頁式主畫面
 ├── src/
-│   ├── styles.css              # 深色/淺色設計系統變數、頭像、Spotlight 與雷達圖樣式
-│   ├── app.js                  # 篩選搜尋、SVG 圓環/雷達圖、Modal 與適配度分析引擎
+│   ├── app.js                  # 篩選、搜尋、SVG 圖表、Modal 與適配度分析
+│   ├── styles.css              # 深淺色主題、卡片與雷達圖樣式
 │   └── data/
-│       ├── projects.js         # 專案資料集（初始收錄 18 個精選專案，每日自動滾動更新）
-│       └── ai_digest.md        # 自動同步的精簡摘要檔（供 AI 代理低 Token 速讀）
+│       ├── projects.js         # 專案資料集（每天自動更新）
+│       └── ai_digest.md        # 精簡摘要，給 AI 助理快速讀
 ├── scripts/
-│   ├── fetch-daily-trending.py # 雙模式每日自動抓取腳本（GitHub API + 選用 Gemini）
-│   ├── add-project.py          # 手動追加單筆或 JSON 批次匯入工具
-│   ├── add_project_lib.py      # 共用資料解析與摘要重建模組
-│   └── sample-daily.json       # 手動批次匯入 JSON 範本
-├── AGENTS.md
-└── README.md
+│   ├── fetch-daily-trending.py # 每日抓取（GitHub API，選用 Gemini）
+│   ├── add-project.py          # 手動追加單筆或 JSON 批次匯入
+│   ├── add_project_lib.py      # 共用解析與摘要重建
+│   ├── export_ai_pack.py       # 匯出 CSV 與報告（NotebookLM、Google Sheets）
+│   ├── sample-daily.json       # 批次匯入範本
+│   └── test_daily_trending.py  # 測試
+├── docs/screenshot.jpg
+├── .github/workflows/          # daily-radar.yml（排程與部署）、tests.yml（PR 測試）
+├── AGENTS.md                   # 給 AI 協作工具的說明
+└── CONTRIBUTING.md
 ```
 
----
+### 本機預覽與手動操作
 
-## 本機預覽與手動操作
-
-### 啟動靜態預覽
 ```bash
-python3 -m http.server 8080
-```
-
-### 測試每日自動抓取（乾跑不改檔）
-```bash
-python3 scripts/fetch-daily-trending.py --dry-run
-```
-
-### 手動追加專案（CLI / JSON）
-```bash
-# 批次匯入 JSON
+python3 -m http.server 8080                                   # 打開 http://localhost:8080
+python3 scripts/fetch-daily-trending.py --dry-run             # 試抓一次，不寫檔
 python3 scripts/add-project.py --from-json scripts/sample-daily.json --date 2026-12-20
-
-# 或在 GitHub Actions 頁面點選 "Daily AI Radar Update & GitHub Pages Deploy" → "Run workflow" 立即手動觸發
+python3 -m unittest discover -s scripts                       # 跑測試
 ```
 
----
+全部只用 Python 標準函式庫。
 
-## 選用：開啟 Gemini 深度繁中解析
+## 先知道這些限制
 
-1. 前往本 Repository 的 **Settings → Secrets and variables → Actions**。
-2. 點選 **New repository secret**，名稱填入 `GEMINI_API_KEY`，值貼上你的 Google AI Studio API Key。
-3. 下一次每日排程（或手動 `Run workflow`）就會自動啟用 Gemini 深度繁中三段式解析。
+- **更新時間不保證。** GitHub 的排程常晚幾個小時才啟動，頁面上方會寫實際的最後更新日期。
+- **「趨勢」是用 GitHub 搜尋近似出來的**，不是官方 Trending 頁的同一份名單。
+- **熱度與「實戰活躍」是規則判斷**，依 Fork/Star 比與推送頻率計算，只能當參考。
+- **授權以 GitHub 偵測結果為準**，商用前請自己讀一次對方的 LICENSE。
+- **規則模板的解析比較籠統**，加上 Gemini 金鑰後的新專案才有深度解析。
+
+## 一起讓它更好
+
+- **推薦專案**：覺得某個 AI 專案應該收錄，[用這個表單](https://github.com/JeffAPAC/github-trending-ai-radar/issues/new?template=suggest-project.yml)。
+- **回報錯誤**：分類錯、解析不對、頁面壞掉，[開 issue](https://github.com/JeffAPAC/github-trending-ai-radar/issues/new?template=bug.yml)。
+- **改程式**：先看 [`CONTRIBUTING.md`](CONTRIBUTING.md)，發現安全問題請照 [`SECURITY.md`](SECURITY.md) 私下回報。
+
+## 相關專案
+
+- [醒來就知道 WakeBriefing](https://github.com/JeffAPAC/ai-macro-intel-briefing)：一覺醒來，昨晚的財經、AI 新聞與 28 位關鍵人物發言一次看完。
+
+## Star 趨勢
+
+[![Star History Chart](https://api.star-history.com/svg?repos=JeffAPAC/github-trending-ai-radar&type=Date)](https://star-history.com/#JeffAPAC/github-trending-ai-radar&Date)
+
+覺得有用的話，按右上角的 ⭐ Star，讓更多人找到它。
