@@ -210,6 +210,82 @@
     });
   }
 
+  function prefersReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function scrollToSection(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  }
+
+  // Attributes that identify a re-rendered control, so keyboard focus can return to its replacement
+  const FOCUS_KEYS = [
+    "data-toggle-star",
+    "data-toggle-compare",
+    "data-remove-compare",
+    "data-category",
+    "data-domain",
+    "data-domain-legend",
+    "data-boost-dim",
+    "data-preset-id",
+    "data-open-modal",
+    "data-spotlight-open"
+  ];
+
+  /** Run a render that replaces innerHTML, then put focus back on the equivalent control. */
+  function withFocusRestore(render) {
+    const active = document.activeElement;
+    const key = active && FOCUS_KEYS.find((attr) => active.hasAttribute && active.hasAttribute(attr));
+    const value = key ? active.getAttribute(key) : null;
+    const container = key ? active.closest("[id]") : null;
+    render();
+    if (!key || document.contains(active)) return;
+    const scope = (container && document.getElementById(container.id)) || document;
+    const replacement = [...scope.querySelectorAll(`[${key}]`)].find((el) => el.getAttribute(key) === value);
+    if (replacement) replacement.focus();
+  }
+
+  const FOCUSABLE =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  /** Open a modal overlay: remember the trigger, lock scroll, move focus inside. */
+  function showDialog(overlay, initialFocus) {
+    overlay._returnFocus = document.activeElement;
+    overlay.classList.add("is-open");
+    overlay.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+    if (initialFocus) initialFocus.focus();
+  }
+
+  /** Close a modal overlay and return focus to whatever opened it. */
+  function hideDialog(overlay) {
+    overlay.classList.remove("is-open");
+    overlay.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+    const back = overlay._returnFocus;
+    overlay._returnFocus = null;
+    if (back && document.contains(back) && typeof back.focus === "function") back.focus();
+  }
+
+  /** Keep Tab / Shift+Tab inside an open dialog. */
+  function trapFocus(event, overlay) {
+    const items = [...overlay.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length > 0 || el === document.activeElement);
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!overlay.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   function loadCheckpoints() {
     try {
       const raw = localStorage.getItem("radar_checkpoints_v1");
@@ -532,6 +608,7 @@
           <button
             type="button"
             data-domain-legend="${escapeHtml(item.domain)}"
+            aria-pressed="${state.domain === item.domain}"
             class="chart-legend-row ${activeClass} flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs"
           >
             <span class="flex items-center gap-2 min-w-0">
@@ -594,6 +671,9 @@
 
     dom.chartTabDomain.setAttribute("aria-selected", String(isDomain));
     dom.chartTabStars.setAttribute("aria-selected", String(!isDomain));
+    // Roving tabindex: only the selected tab is in the Tab order; arrow keys move between tabs
+    dom.chartTabDomain.tabIndex = isDomain ? 0 : -1;
+    dom.chartTabStars.tabIndex = isDomain ? -1 : 0;
 
     dom.chartTabDomain.style.backgroundColor = isDomain ? "var(--bg-surface)" : "transparent";
     dom.chartTabDomain.style.color = isDomain ? "var(--text-primary)" : "var(--text-muted)";
@@ -605,8 +685,7 @@
     state.domain = state.domain === domain ? "全部領域" : domain;
     state.onlyToday = false;
     renderAllProjectViews();
-    const wall = document.getElementById("radar-wall");
-    if (wall) wall.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollToSection("radar-wall");
   }
 
   /* ==========================================================================
@@ -699,6 +778,7 @@
           <button
             type="button"
             data-category="${escapeHtml(cat)}"
+            aria-pressed="${state.category === cat}"
             class="filter-tab ${active} inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm"
           >
             <span>${escapeHtml(cat)}</span>
@@ -722,6 +802,7 @@
           <button
             type="button"
             data-domain="${escapeHtml(domName)}"
+            aria-pressed="${state.domain === domName}"
             class="domain-chip ${active} inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs"
           >
             ${dotHtml}
@@ -733,9 +814,11 @@
 
     if (dom.filterPermissiveBtn) {
       dom.filterPermissiveBtn.classList.toggle("is-active", state.onlyPermissive);
+      dom.filterPermissiveBtn.setAttribute("aria-pressed", String(state.onlyPermissive));
     }
     if (dom.filterShortlistBtn) {
       dom.filterShortlistBtn.classList.toggle("is-active", state.onlyShortlist);
+      dom.filterShortlistBtn.setAttribute("aria-pressed", String(state.onlyShortlist));
     }
     if (dom.shortlistCount) {
       dom.shortlistCount.textContent = String(state.shortlist.size);
@@ -748,6 +831,7 @@
       ? `已篩選 ${META.lastUpdated} 焦點（點擊顯示全部）`
       : `僅看 ${META.lastUpdated} 最新焦點`;
     dom.btnJumpToday.classList.toggle("is-active", state.onlyToday);
+    dom.btnJumpToday.setAttribute("aria-pressed", String(state.onlyToday));
     dom.clearSearchBtn.classList.toggle("hidden", !state.search);
   }
 
@@ -854,13 +938,16 @@
                 type="button"
                 data-toggle-compare="${escapeHtml(p.id)}"
                 class="action-pill-btn ${isCompared ? "is-compared" : ""}"
+                aria-pressed="${isCompared}"
+                aria-label="並排對比 ${escapeHtml(p.name)}"
                 title="加入並排比較（最多 3 個專案）"
               >${isCompared ? "✓ 已選對比" : "+ 對比"}</button>
               <button
                 type="button"
                 data-toggle-star="${escapeHtml(p.id)}"
                 class="action-pill-btn ${isStarred ? "is-starred" : ""}"
-                aria-label="${isStarred ? "取消收藏" : "收藏"} ${escapeHtml(p.name)}"
+                aria-pressed="${isStarred}"
+                aria-label="收藏 ${escapeHtml(p.name)}"
                 title="加入個人追蹤清單"
               >${isStarred ? "★" : "☆"}</button>
             </div>
@@ -876,7 +963,7 @@
                   <button
                     type="button"
                     data-open-modal="${escapeHtml(p.id)}"
-                    class="text-left hover:underline focus:outline-none"
+                    class="text-left hover:underline"
                   >${escapeHtml(repo)}</button>
                 </h3>
               </div>
@@ -901,7 +988,7 @@
               </div>
               <span class="font-mono-num text-[11px] font-medium text-muted">熱度 ${p.heatScore}</span>
             </div>
-            <div class="heat-track mt-2 h-1.5 w-full" aria-label="熱度指數 ${p.heatScore} / 100">
+            <div class="heat-track mt-2 h-1.5 w-full" role="img" aria-label="熱度指數 ${p.heatScore} / 100">
               <div class="heat-fill ${heatFillClass}" style="width: ${p.heatScore}%;"></div>
             </div>
             ${telemetryHtml}
@@ -1030,8 +1117,10 @@
       }
       state.compareIds.push(projectId);
     }
-    renderCompareDock();
-    renderProjectGrid();
+    withFocusRestore(() => {
+      renderCompareDock();
+      renderProjectGrid();
+    });
   }
 
   function renderCompareDock() {
@@ -1074,18 +1163,13 @@
 
     state.compareModalOpen = true;
     renderCompareModalBody(selected);
-    dom.compareModal.classList.add("is-open");
-    dom.compareModal.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden";
-    dom.compareCloseBtn.focus();
+    showDialog(dom.compareModal, dom.compareCloseBtn);
   }
 
   function closeCompareModal() {
     if (!state.compareModalOpen) return;
     state.compareModalOpen = false;
-    dom.compareModal.classList.remove("is-open");
-    dom.compareModal.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = "";
+    hideDialog(dom.compareModal);
   }
 
   /**
@@ -1261,10 +1345,12 @@
   }
 
   function renderAllProjectViews() {
-    renderHeroDomainChart();
-    renderFilterControls();
-    renderProjectGrid();
-    renderCompareDock();
+    withFocusRestore(() => {
+      renderHeroDomainChart();
+      renderFilterControls();
+      renderProjectGrid();
+      renderCompareDock();
+    });
   }
 
   /* ==========================================================================
@@ -1301,11 +1387,7 @@
     dom.modalGithubLink.href = safeUrl(project.url) || "#";
 
     renderModalBody(project);
-
-    dom.modal.classList.add("is-open");
-    dom.modal.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden";
-    dom.modalCloseBtn.focus();
+    if (!dom.modal.classList.contains("is-open")) showDialog(dom.modal, dom.modalCloseBtn);
   }
 
   function renderModalBody(project) {
@@ -1429,12 +1511,21 @@
     `;
   }
 
+  /** Reflect one checkbox change without re-rendering the modal (keeps keyboard focus in place). */
+  function updateCheckpointProgress(project, checkbox) {
+    const item = checkbox.closest(".checkpoint-item");
+    if (item) item.classList.toggle("is-checked", checkbox.checked);
+    const checkedMap = state.checkpoints[project.id] || {};
+    const total = (project.adoptionCheckpoints || []).length;
+    const done = (project.adoptionCheckpoints || []).filter((_, i) => Boolean(checkedMap[i])).length;
+    const progress = document.getElementById("modal-checkpoint-progress");
+    if (progress) progress.textContent = `已完成 ${done} / ${total} 項`;
+  }
+
   function closeModal() {
     if (!state.activeModalProjectId) return;
     state.activeModalProjectId = null;
-    dom.modal.classList.remove("is-open");
-    dom.modal.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = "";
+    hideDialog(dom.modal);
   }
 
   /* ==========================================================================
@@ -1447,6 +1538,7 @@
         <button
           type="button"
           data-preset-id="${escapeHtml(preset.id)}"
+          aria-pressed="${preset.id === state.selectedPresetId}"
           class="preset-btn ${selected} rounded-xl px-3.5 py-2 text-xs sm:text-sm"
         >
           ${escapeHtml(preset.label)}
@@ -1462,17 +1554,24 @@
 
   function updatePresetStyles() {
     dom.presetButtons.querySelectorAll("[data-preset-id]").forEach((btn) => {
-      btn.classList.toggle("is-selected", btn.getAttribute("data-preset-id") === state.selectedPresetId);
+      const selected = btn.getAttribute("data-preset-id") === state.selectedPresetId;
+      btn.classList.toggle("is-selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
     });
   }
 
   function renderBoostChips() {
+    withFocusRestore(renderBoostChipsNow);
+  }
+
+  function renderBoostChipsNow() {
     dom.dimensionBoostChips.innerHTML = DIMENSIONS.map((dim) => {
       const isBoosted = state.boostedDimensions.has(dim.key);
       return `
         <button
           type="button"
           data-boost-dim="${escapeHtml(dim.key)}"
+          aria-pressed="${isBoosted}"
           class="domain-chip ${isBoosted ? "is-active" : ""} rounded-lg px-3 py-1.5 text-xs"
         >
           <span>${isBoosted ? "★ " : "+ "}${escapeHtml(dim.shortLabel)}</span>
@@ -1729,7 +1828,7 @@
                 ${renderAvatarHtml(p, "h-11 w-11")}
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-mono-num inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold text-white" style="background-color: ${idx === 0 ? "var(--accent-primary)" : "var(--accent-sky)"};">
+                    <span class="font-mono-num inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold" style="color: var(--on-accent); background-color: ${idx === 0 ? "var(--accent-primary)" : "var(--accent-sky-solid)"};">
                       ${idx + 1}
                     </span>
                     <h4 class="text-base font-bold text-main">${escapeHtml(p.name)}</h4>
@@ -1768,6 +1867,7 @@
               <button
                 type="button"
                 data-toggle-compare="${escapeHtml(p.id)}"
+                aria-pressed="${state.compareIds.includes(p.id)}"
                 class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-semibold"
               >
                 加入並排對比
@@ -1861,7 +1961,7 @@
       if (!state.checkpoints[project.id]) state.checkpoints[project.id] = {};
       state.checkpoints[project.id][idx] = el.checked;
       saveCheckpoints();
-      renderModalBody(project);
+      updateCheckpointProgress(project, el);
     });
   }
 
@@ -1880,14 +1980,24 @@
       state.heroChartTab = "stars";
       updateHeroChartTabs();
     });
+    [dom.chartTabDomain, dom.chartTabStars].forEach((tab) => {
+      tab.addEventListener("keydown", (e) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+        e.preventDefault();
+        state.heroChartTab = state.heroChartTab === "domain" ? "stars" : "domain";
+        if (e.key === "Home") state.heroChartTab = "domain";
+        if (e.key === "End") state.heroChartTab = "stars";
+        updateHeroChartTabs();
+        (state.heroChartTab === "domain" ? dom.chartTabDomain : dom.chartTabStars).focus();
+      });
+    });
 
     dom.btnJumpToday.addEventListener("click", () => {
       state.onlyToday = !state.onlyToday;
       state.category = "全部";
       state.domain = "全部領域";
       renderAllProjectViews();
-      const wall = document.getElementById("radar-wall");
-      if (wall) wall.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToSection("radar-wall");
     });
 
     dom.searchInput.addEventListener("input", (e) => {
@@ -1997,9 +2107,13 @@
     });
 
     document.addEventListener("keydown", (e) => {
+      const openOverlay = state.compareModalOpen ? dom.compareModal : state.activeModalProjectId ? dom.modal : null;
+      if (!openOverlay) return;
       if (e.key === "Escape") {
         if (state.compareModalOpen) closeCompareModal();
-        else if (state.activeModalProjectId) closeModal();
+        else closeModal();
+      } else if (e.key === "Tab") {
+        trapFocus(e, openOverlay);
       }
     });
 

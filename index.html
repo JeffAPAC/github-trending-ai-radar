@@ -99,11 +99,12 @@
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
 <body class="page-backdrop antialiased">
+  <a href="#main-content" class="skip-link">跳到主要內容</a>
 
   <!-- Sticky Top Navigation -->
   <header class="surface-header sticky top-0 z-40">
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-      <a href="#overview" class="flex items-center gap-3 focus:outline-none">
+      <a href="#overview" class="flex items-center gap-3 rounded-lg">
         <span class="flex h-9 w-9 items-center justify-center rounded-lg border border-hairline surface-elevated" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);">
             <circle cx="12" cy="12" r="9" stroke-opacity="0.35"></circle>
@@ -147,7 +148,11 @@
     </div>
   </header>
 
-  <main class="mx-auto max-w-7xl space-y-10 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+  <noscript>
+    <p class="noscript-banner">這個頁面需要啟用 JavaScript 才能載入專案清單、篩選與適配度分析。</p>
+  </noscript>
+
+  <main id="main-content" tabindex="-1" class="mx-auto max-w-7xl space-y-10 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
 
     <!-- ================================================================
          1. Hero Overview & Interactive Statistics (Bento Grid)
@@ -211,7 +216,7 @@
               <path d="m19 12-7 7-7-7"></path>
             </svg>
           </a>
-          <button id="btn-jump-today" type="button" class="btn-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm">
+          <button id="btn-jump-today" type="button" aria-pressed="false" class="btn-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm">
             <span>僅看 2026-12-19 最新焦點</span>
           </button>
         </div>
@@ -226,13 +231,13 @@
           </div>
 
           <div class="surface-subtle inline-flex rounded-lg p-0.5 text-xs" role="tablist" aria-label="切換統計視圖">
-            <button id="chart-tab-domain" type="button" role="tab" aria-selected="true" class="rounded-md px-2.5 py-1 font-semibold transition-colors">領域分佈</button>
-            <button id="chart-tab-stars" type="button" role="tab" aria-selected="false" class="rounded-md px-2.5 py-1 font-medium text-muted transition-colors">星數排行</button>
+            <button id="chart-tab-domain" type="button" role="tab" aria-selected="true" aria-controls="hero-chart-domain" class="rounded-md px-2.5 py-1 font-semibold transition-colors">領域分佈</button>
+            <button id="chart-tab-stars" type="button" role="tab" aria-selected="false" aria-controls="hero-chart-stars" tabindex="-1" class="rounded-md px-2.5 py-1 font-medium text-muted transition-colors">星數排行</button>
           </div>
         </div>
 
         <!-- View 1: Domain Donut + Interactive Legend -->
-        <div id="hero-chart-domain" class="mt-5 grid grid-cols-1 items-center gap-5 sm:grid-cols-12">
+        <div id="hero-chart-domain" role="tabpanel" aria-labelledby="chart-tab-domain" class="mt-5 grid grid-cols-1 items-center gap-5 sm:grid-cols-12">
           <div class="flex justify-center sm:col-span-5">
             <div id="domain-donut-svg" class="h-44 w-44"></div>
           </div>
@@ -240,13 +245,13 @@
         </div>
 
         <!-- View 2: Top Stars SVG Bar Chart -->
-        <div id="hero-chart-stars" class="mt-5 hidden">
+        <div id="hero-chart-stars" role="tabpanel" aria-labelledby="chart-tab-stars" class="mt-5 hidden">
           <div id="stars-bar-svg" class="w-full"></div>
         </div>
 
         <div class="mt-4 flex items-center justify-between border-t border-hairline pt-3 text-xs text-muted">
           <span>資料來源：<code class="font-mono-num">src/data/projects.js</code></span>
-          <span id="chart-active-hint">顯示全部 6 個領域</span>
+          <span id="chart-active-hint" aria-live="polite">顯示全部 6 個領域</span>
         </div>
       </div>
     </section>
@@ -277,7 +282,7 @@
           <h2 id="wall-heading" class="text-xl font-bold tracking-tight text-main sm:text-2xl">開源 AI 專案雷達牆</h2>
           <p class="mt-1 text-sm text-sub">三段式精煉解析：核心功能、實現原理與操作交互、核心價值與適用場景</p>
         </div>
-        <div id="result-counter" class="font-mono-num text-sm font-medium text-sub">顯示 18 / 18 個專案</div>
+        <div id="result-counter" role="status" aria-live="polite" aria-atomic="true" class="font-mono-num text-sm font-medium text-sub">顯示 18 / 18 個專案</div>
       </div>
 
       <!-- Filter Control Card -->
@@ -293,6 +298,7 @@
               id="search-input"
               type="search"
               autocomplete="off"
+              aria-label="搜尋專案"
               placeholder="搜尋專案名稱、語言、技術原理、關鍵字（例如：MCP、SQLite、影片、資安、MoE）..."
               class="input-field w-full rounded-xl py-2.5 pl-10 pr-10 text-sm"
             />
@@ -329,10 +335,10 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button id="filter-permissive-btn" type="button" class="domain-chip inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs" title="僅顯示 MIT / Apache-2.0 / BSD 等商用友善開源授權">
+            <button id="filter-permissive-btn" type="button" aria-pressed="false" class="domain-chip inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs" title="僅顯示 MIT / Apache-2.0 / BSD 等商用友善開源授權">
               <span>商用友善授權</span>
             </button>
-            <button id="filter-shortlist-btn" type="button" class="domain-chip inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs">
+            <button id="filter-shortlist-btn" type="button" aria-pressed="false" class="domain-chip inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs">
               <span>★ 我的收藏</span>
               <span id="shortlist-count" class="font-mono-num text-[11px] opacity-80">0</span>
             </button>
@@ -394,7 +400,7 @@
         <!-- Preset Scenarios -->
         <div class="mt-5">
           <div class="mb-2.5 text-xs font-semibold text-muted">快速帶入情境範例</div>
-          <div id="preset-buttons" class="flex flex-wrap gap-2"></div>
+          <div id="preset-buttons" class="flex flex-wrap gap-2" role="group" aria-label="快速帶入情境範例"></div>
         </div>
 
         <!-- Textarea Input -->
@@ -416,7 +422,7 @@
             <span class="text-xs font-semibold text-muted">加權關注維度（可選，點擊額外提高該維度權重）</span>
             <button id="clear-boost-btn" type="button" class="text-xs text-muted hover:text-main hidden">清除手動加權</button>
           </div>
-          <div id="dimension-boost-chips" class="flex flex-wrap gap-2"></div>
+          <div id="dimension-boost-chips" class="flex flex-wrap gap-2" role="group" aria-label="加權關注維度"></div>
         </div>
 
         <!-- Action Row -->
@@ -437,7 +443,7 @@
           <button id="clear-analyzer-btn" type="button" class="btn-secondary rounded-xl px-4 py-2.5 text-sm">
             清空重填
           </button>
-          <span id="analyzer-matched-count" class="text-xs text-muted"></span>
+          <span id="analyzer-matched-count" role="status" aria-live="polite" class="text-xs text-muted"></span>
         </div>
 
         <!-- Analyzer Results Area -->
@@ -535,11 +541,11 @@
   </div>
 
   <!-- Floating Side-by-Side Compare Dock -->
-  <div id="compare-dock" class="compare-dock" aria-live="polite">
+  <div id="compare-dock" class="compare-dock" role="region" aria-label="並排對比">
     <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <span class="text-xs font-bold text-main">並排對比</span>
-        <div id="compare-dock-chips" class="flex flex-wrap items-center gap-1.5"></div>
+        <div id="compare-dock-chips" class="flex flex-wrap items-center gap-1.5" aria-live="polite"></div>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <button id="compare-clear-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1.5 text-xs">清空</button>

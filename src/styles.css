@@ -17,15 +17,18 @@
 
   --text-primary: #f1f5f9;
   --text-secondary: #a3b3c6;
-  --text-muted: #6f8399;
+  --text-muted: #7d91a7; /* ≥ 5:1 on every dark surface (WCAG AA) */
 
   --border-subtle: rgba(226, 232, 240, 0.085);
   --border-strong: rgba(226, 232, 240, 0.17);
 
   --accent-primary: #10b981;
-  --accent-primary-hover: #059669;
+  --accent-primary-hover: #34d399;
   --accent-primary-soft: rgba(16, 185, 129, 0.13);
   --accent-primary-text: #34d399;
+  /* Text on solid accent fills: dark ink on bright emerald (6.5:1); white was 2.5:1 */
+  --on-accent: #04241a;
+  --accent-sky-solid: #0ea5e9;
 
   --accent-amber: #f59e0b;
   --accent-amber-soft: rgba(245, 158, 11, 0.14);
@@ -63,7 +66,7 @@
 
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-muted: #5b6b80; /* ≥ 4.7:1 on every light surface (WCAG AA) */
 
   --border-subtle: rgba(15, 23, 42, 0.085);
   --border-strong: rgba(15, 23, 42, 0.17);
@@ -72,6 +75,8 @@
   --accent-primary-hover: #065f46;
   --accent-primary-soft: rgba(4, 120, 87, 0.1);
   --accent-primary-text: #047857;
+  --on-accent: #ffffff;
+  --accent-sky-solid: #0369a1;
 
   --accent-amber: #d97706;
   --accent-amber-soft: rgba(217, 119, 6, 0.12);
@@ -258,7 +263,7 @@ body {
 /* Buttons & Controls */
 .btn-primary {
   background-color: var(--accent-primary);
-  color: #ffffff;
+  color: var(--on-accent);
   border: 1px solid transparent;
   font-weight: 600;
   transition: background-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
@@ -314,7 +319,7 @@ body {
 
 .filter-tab.is-active {
   background-color: var(--accent-primary);
-  color: #ffffff;
+  color: var(--on-accent);
   border-color: var(--accent-primary);
   font-weight: 600;
 }
@@ -462,12 +467,17 @@ body {
   -webkit-backdrop-filter: blur(8px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  /* visibility removes a closed dialog from the Tab order and the accessibility tree;
+     the delay lets the fade-out finish first */
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
 
 .modal-overlay.is-open {
   opacity: 1;
   pointer-events: auto;
+  visibility: visible;
+  transition: opacity 0.2s ease, visibility 0s linear 0s;
 }
 
 .modal-panel {
@@ -585,6 +595,83 @@ body {
   outline-offset: 2px;
 }
 
+/* Skip link: hidden until a keyboard user tabs to it */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 60;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.6rem;
+  background-color: var(--accent-primary);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* Fallback for the Tailwind utility, in case the CDN does not load */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Section targets: keep headings clear of the sticky header when jumped to */
+section[id] {
+  scroll-margin-top: 4.5rem;
+}
+
+#main-content:focus {
+  outline: none;
+}
+
+.noscript-banner {
+  margin: 1rem auto 0;
+  max-width: 80rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--accent-amber);
+  border-radius: 0.75rem;
+  background-color: var(--accent-amber-soft);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+/* Respect the OS "reduce motion" setting */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .surface-card-interactive:hover,
+  .spotlight-card:hover,
+  .btn-primary:hover {
+    transform: none;
+  }
+}
+
 /* ==========================================================================
    v3 Upgrades: Health Telemetry, License Compliance, Shortlist & Compare Dock
    ========================================================================== */
@@ -677,15 +764,18 @@ body {
   box-shadow: var(--shadow-modal);
   border-radius: 1rem;
   padding: 0.85rem 1rem;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0s linear 0.24s;
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
 }
 
 .compare-dock.is-visible {
   transform: translate(-50%, 0);
   opacity: 1;
   pointer-events: auto;
+  visibility: visible;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0s linear 0s;
 }
 
 /* Compare Table */
