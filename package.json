@@ -1,0 +1,13 @@
+{
+  "name": "github-trending-ai-radar",
+  "private": true,
+  "description": "Builds the Tailwind CSS for the static radar page. The site itself has no runtime dependencies.",
+  "license": "MIT",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i src/tailwind.input.css -o src/tailwind.css --minify",
+    "check:css": "node scripts/check-tailwind-css.mjs"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

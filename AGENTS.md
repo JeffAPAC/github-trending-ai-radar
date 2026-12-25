@@ -27,5 +27,6 @@
   `export_ai_pack.py --sync-drive` refuses to run without the manifest; only pass `--init-drive` for a genuinely first-time setup.
 
 ## Architecture Notes
-- Pure static single-page web app (`index.html` + `src/styles.css` + `src/data/projects.js` + `src/app.js`) designed for zero-build GitHub Pages deployment.
+- Pure static single-page web app (`index.html` + `src/styles.css` + `src/tailwind.css` + `src/data/projects.js` + `src/app.js`) deployed to GitHub Pages as-is.
+- `src/tailwind.css` is prebuilt with the Tailwind CLI (pinned 3.4.17 in `package.json`) and committed. If you add or change Tailwind classes in `index.html`, `404.html` or `src/app.js`, run `npm ci && npm run build:css` and commit the CSS; the Tests workflow fails when it is stale. Write classes as complete strings (no string concatenation). It loads after `styles.css` so utilities win ties, matching the old Play CDN order. The daily data job never needs a rebuild.
 - Verify locally via `python3 -m http.server 8080`.

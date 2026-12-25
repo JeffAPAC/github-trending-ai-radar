@@ -79,24 +79,11 @@
   <link rel="preconnect" href="https://avatars.githubusercontent.com" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    // Guard: if the CDN is blocked or offline, the page should still run app.js
-    if (window.tailwind) tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
-
   <!-- Custom Design Tokens & Theme Styles -->
   <link rel="stylesheet" href="./src/styles.css" />
+  <!-- Tailwind utilities, prebuilt from src/tailwind.input.css (npm run build:css).
+       Loaded after styles.css on purpose: the old Play CDN injected its CSS at the end of <head>, so utilities win ties. -->
+  <link rel="stylesheet" href="./src/tailwind.css" />
 </head>
 <body class="page-backdrop antialiased">
   <a href="#main-content" class="skip-link">跳到主要內容</a>

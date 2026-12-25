@@ -7,3 +7,6 @@ exports/
 
 # Google Drive IDs stay local (see AGENTS.md)
 scripts/drive_manifest.json
+
+# Tailwind CLI (build only)
+node_modules/

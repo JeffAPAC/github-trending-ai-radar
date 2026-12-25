@@ -7,6 +7,7 @@
 
 ### 新增
 
+- 用 Tailwind CLI 預先產生 `src/tailwind.css`（15 KB，gzip 後約 4 KB），取代原本在瀏覽器執行的 Tailwind Play CDN 腳本（約 416 KB）。Tests 工作流程會檢查這份 CSS 有沒有過期。
 - 社群分享預覽：Open Graph、Twitter 卡片標籤，用 `docs/screenshot.jpg` 當預覽圖；加上 canonical 網址與 JSON-LD 結構化資料。
 - `404.html` 找不到頁面時的提示頁、`sitemap.xml`、`favicon.svg` 與 `apple-touch-icon.png`。
 - 鍵盤與螢幕報讀支援：跳到主要內容的連結、對話框內 Tab 循環並在關閉後回到原按鈕、所有切換按鈕標示 `aria-pressed`、圖表分頁可用方向鍵切換、篩選結果數會自動朗讀。
@@ -17,6 +18,7 @@
 
 ### 變更
 
+- 首頁不再等 Tailwind 腳本下載並在瀏覽器裡產生樣式才顯示，畫面樣式維持不變；Tailwind CDN 被擋或離線時版面也不會壞。
 - 淺色模式使用者開頁時不再先閃一下深色主題。
 - 深色模式的主要按鈕改用深色文字（對比從 2.5:1 提高到 6.5:1），次要文字顏色微調，兩種主題都符合 WCAG AA。
 - 點選篩選、收藏、對比後，鍵盤焦點會停在原本的按鈕，不會跳回頁首；勾選導入檢查點時焦點也不會跑掉。

@@ -33,7 +33,7 @@ Optionally add a `GEMINI_API_KEY` secret and Gemini reads each new project's REA
 
 ## How it works
 
-A GitHub Actions job runs daily at 00:00 UTC, refreshes repository stats with the built-in `GITHUB_TOKEN`, searches for new candidates, writes `src/data/projects.js` and `src/data/ai_digest.md`, commits them and deploys the static site to GitHub Pages. Python standard library only; the front end has no build step.
+A GitHub Actions job runs daily at 00:00 UTC, refreshes repository stats with the built-in `GITHUB_TOKEN`, searches for new candidates, writes `src/data/projects.js` and `src/data/ai_digest.md`, commits them and deploys the static site to GitHub Pages. The data pipeline uses the Python standard library only. The page needs no build to run: `src/tailwind.css` is prebuilt and committed. After adding or changing Tailwind classes, run `npm ci && npm run build:css`; CI fails if the CSS is out of date.
 
 ```bash
 python3 -m http.server 8080
@@ -41,6 +41,7 @@ python3 scripts/fetch-daily-trending.py --dry-run
 python3 -m unittest discover -s scripts
 ruff check .            # lint (pip install ruff)
 node --check src/app.js
+npm ci && npm run build:css   # only after changing Tailwind classes
 ```
 
 ## Limits

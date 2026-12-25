@@ -100,6 +100,8 @@ github-trending-ai-radar/
 ├── docs/screenshot.jpg         # README 截圖，也是社群分享預覽圖
 ├── .github/workflows/          # daily-radar.yml（排程與部署）、tests.yml（lint 與測試）
 ├── pyproject.toml              # ruff 設定
+├── package.json                # 只用來產生 src/tailwind.css（Tailwind CLI）
+├── tailwind.config.js          # Tailwind 主題與要掃描的檔案
 ├── CHANGELOG.md                # 版本變更紀錄
 ├── AGENTS.md                   # 給 AI 協作工具的說明
 └── CONTRIBUTING.md
@@ -114,9 +116,10 @@ python3 scripts/add-project.py --from-json scripts/sample-daily.json --date 2026
 python3 -m unittest discover -s scripts                       # 跑測試
 ruff check .                                                  # Python lint（pip install ruff）
 node --check src/app.js                                       # 前端語法檢查
+npm ci && npm run build:css                                   # 改了 index.html 或 app.js 的 class 之後重建 CSS
 ```
 
-全部只用 Python 標準函式庫。
+資料管線只用 Python 標準函式庫。網頁本身不需要建置，`src/tailwind.css` 已經建好並放在 repo 裡；只有新增或改了 Tailwind class 時才要跑 `npm run build:css`，CI 會檢查它有沒有過期。
 
 ## 先知道這些限制
 

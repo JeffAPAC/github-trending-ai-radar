@@ -31,6 +31,16 @@ jobs:
       - name: Unit tests
         run: python3 -m unittest discover -s scripts -v
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Check src/tailwind.css is up to date
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check:css
+
       - name: Check front-end JavaScript syntax
         run: |
           node --version
