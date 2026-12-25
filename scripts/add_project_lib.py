@@ -107,7 +107,10 @@ def compute_heat_score(stars: int | None, daily_stars: int | None) -> int:
     return max(50, min(100, base + boost))
 
 
-def parse_dataset(raw: str, source: str = "projects.js") -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+Dataset = tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]
+
+
+def parse_dataset(raw: str, source: str = "projects.js") -> Dataset:
     """Read the three `window.X = <JSON>;` assignments from the dataset file.
 
     The JSON decoder reads each value to its real end, so text such as `];`
@@ -128,7 +131,7 @@ def parse_dataset(raw: str, source: str = "projects.js") -> tuple[dict[str, Any]
     return meta, dimensions, projects
 
 
-def load_dataset(path: Path = DATA_JS_PATH) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+def load_dataset(path: Path = DATA_JS_PATH) -> Dataset:
     return parse_dataset(path.read_text(encoding="utf-8"), source=str(path))
 
 

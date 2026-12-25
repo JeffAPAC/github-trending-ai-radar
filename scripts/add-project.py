@@ -35,7 +35,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from add_project_lib import (  # noqa: E402
+from add_project_lib import (
     DATA_JS_PATH,
     DIGEST_PATH,
     ROOT_DIR,
@@ -104,7 +104,9 @@ def main() -> int:
     parser.add_argument("--arch", help="實現原理與操作交互方式")
     parser.add_argument("--value", help="核心價值與適用場景")
     parser.add_argument("--tags", help="Comma-separated tags")
-    parser.add_argument("--date", default=taipei_today().isoformat(), help="Date YYYY-MM-DD (default: today in Asia/Taipei)")
+    parser.add_argument(
+        "--date", default=taipei_today().isoformat(), help="Date YYYY-MM-DD (default: today in Asia/Taipei)"
+    )
     parser.add_argument("--append-end", action="store_true", help="Append to end instead of top")
     parser.add_argument("--rebuild-digest", action="store_true", help="Only rebuild src/data/ai_digest.md")
 

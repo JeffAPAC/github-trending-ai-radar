@@ -28,6 +28,7 @@ import argparse
 import csv
 import html
 import json
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -50,9 +51,6 @@ from add_project_lib import (  # noqa: E402
 
 LIVE_URL = "https://jeffapac.github.io/github-trending-ai-radar/"
 REPO_URL = "https://github.com/JeffAPAC/github-trending-ai-radar"
-
-
-import re
 
 
 def run_gdrive_raw(args: list[str], as_json: bool = False) -> str:

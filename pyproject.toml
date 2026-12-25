@@ -1,0 +1,30 @@
+# 只放工具設定；這個專案沒有要打包，Python 腳本只用標準函式庫。
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+src = ["scripts"]
+extend-exclude = ["exports"]
+
+[tool.ruff.lint]
+select = [
+  "E",    # pycodestyle errors
+  "W",    # pycodestyle warnings
+  "F",    # pyflakes
+  "I",    # isort
+  "B",    # flake8-bugbear
+  "UP",   # pyupgrade
+  "C4",   # flake8-comprehensions
+  "SIM",  # flake8-simplify
+  "RUF",  # ruff-specific
+]
+ignore = [
+  # 繁體中文的全形標點（，：（）「」）是刻意的，不是打錯字
+  "RUF001",
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# 這兩個檔案內含很長的 HTML 範本與模型提示詞，換行會改變輸出內容
+"scripts/export_ai_pack.py" = ["E501"]
+"scripts/fetch-daily-trending.py" = ["E501"]

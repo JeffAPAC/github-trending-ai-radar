@@ -386,14 +386,18 @@ README 節錄：{readme_excerpt or '無'}
         for dk in dims:
             val = parsed["fitDimensions"].get(dk)
             if isinstance(val, (int, float)):
-                dims[dk] = max(1, min(10, int(round(val))))
+                dims[dk] = max(1, min(10, round(val)))
         merged["fitDimensions"] = dims
 
     return merged
 
 
 def refresh_existing_projects(
-    projects: list[dict[str, Any]], token: str | None, today: str, today_dt: dt.date, preserve_curated_stars: bool = False
+    projects: list[dict[str, Any]],
+    token: str | None,
+    today: str,
+    today_dt: dt.date,
+    preserve_curated_stars: bool = False,
 ) -> int:
     refreshed = 0
     for proj in projects:
@@ -472,11 +476,23 @@ def discover_trending_candidates(
     return ranked[:max_new]
 
 
+def describe_entry(entry: dict[str, Any], with_stars: bool = False) -> str:
+    parts = [entry["category"], entry["domain"]]
+    if with_stars:
+        parts.append(f"★ {entry['starsDisplay']}")
+    parts += [entry["license"], f"Fork比 {entry['forkRatio']}%"]
+    return " | ".join(str(part) for part in parts)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Daily GitHub Trending AI Radar auto-updater (v3).")
     parser.add_argument("--max-new", type=int, default=3, help="Max new repos to add per run")
     parser.add_argument("--skip-refresh", action="store_true", help="Skip refreshing existing repo telemetry")
-    parser.add_argument("--telemetry-only", action="store_true", help="Only sync forks/license/pushedAt while keeping curated star labels")
+    parser.add_argument(
+        "--telemetry-only",
+        action="store_true",
+        help="Only sync forks/license/pushedAt while keeping curated star labels",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Preview updates without writing files")
     parser.add_argument("--date", default=None, help="Require this Asia/Taipei date (YYYY-MM-DD) for the live run")
     args = parser.parse_args()
@@ -520,11 +536,11 @@ def main() -> int:
             try:
                 excerpt = fetch_readme_excerpt(repo["full_name"], token=gh_token)
                 entry = gemini_enrich(repo, excerpt, entry, api_key=gemini_key)
-                print(f"[gemini] 深度解析完成：{repo['full_name']} ({entry['category']} | {entry['domain']} | {entry['license']} | Fork比 {entry['forkRatio']}%)")
+                print(f"[gemini] 深度解析完成：{repo['full_name']} ({describe_entry(entry)})")
             except Exception as exc:
                 print(f"[warn] Gemini 解析降級為規則模板（{repo['full_name']}）：{exc}", file=sys.stderr)
         else:
-            print(f"[rule] 自動收錄：{repo['full_name']} ({entry['category']} | {entry['domain']} | ★ {entry['starsDisplay']} | {entry['license']} | Fork比 {entry['forkRatio']}%)")
+            print(f"[rule] 自動收錄：{repo['full_name']} ({describe_entry(entry, with_stars=True)})")
 
         new_entries.append(entry)
 
