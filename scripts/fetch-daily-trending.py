@@ -346,10 +346,8 @@ README 節錄：{readme_excerpt or '無'}
 - firstStep: 35-75 字繁體中文，具體可執行的第一步 PoC 建議
 - adoptionCheckpoints: 4 個繁體中文導入檢查點字串陣列"""
 
-    endpoint = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{GEMINI_MODEL}:generateContent?key={urllib.parse.quote(api_key)}"
-    )
+    # 金鑰放在標頭而不是網址，避免出錯時隨網址出現在日誌裡
+    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(GEMINI_MODEL)}:generateContent"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -360,35 +358,54 @@ README 節錄：{readme_excerpt or '無'}
     req = urllib.request.Request(
         endpoint,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=35) as resp:
         data = json.loads(resp.read().decode("utf-8"))
 
     text = data["candidates"][0]["content"]["parts"][0]["text"]
-    parsed = json.loads(text)
+    return merge_gemini_fields(fallback_entry, json.loads(text))
 
+
+# 模型輸出的長度上限，防止異常回應把整段 README 塞進網頁
+MAX_TEXT_CHARS = 400
+MAX_LABEL_CHARS = 40
+
+
+def _clean_list(values: Any, limit: int, max_chars: int) -> list[str]:
+    if not isinstance(values, list):
+        return []
+    cleaned = (" ".join(str(x).split())[:max_chars] for x in values[:limit])
+    return [x for x in cleaned if x]
+
+
+def merge_gemini_fields(fallback_entry: dict[str, Any], parsed: Any) -> dict[str, Any]:
+    """Overlay the model's JSON on the rule-based entry, keeping only well-formed fields."""
     merged = dict(fallback_entry)
+    if not isinstance(parsed, dict):
+        return merged
     if parsed.get("domain") in VALID_DOMAINS:
         merged["domain"] = parsed["domain"]
     for key in ("coreFunction", "architecture", "valueAndUseCase", "whyFitSummary", "firstStep"):
         if isinstance(parsed.get(key), str) and parsed[key].strip():
-            merged[key] = parsed[key].strip()
-    if isinstance(parsed.get("tags"), list) and parsed["tags"]:
-        merged["tags"] = [str(x).strip() for x in parsed["tags"][:5] if str(x).strip()]
-    if isinstance(parsed.get("fitKeywords"), list) and parsed["fitKeywords"]:
-        merged["fitKeywords"] = [str(x).strip() for x in parsed["fitKeywords"][:12] if str(x).strip()]
-    if isinstance(parsed.get("adoptionCheckpoints"), list) and len(parsed["adoptionCheckpoints"]) >= 3:
-        merged["adoptionCheckpoints"] = [str(x).strip() for x in parsed["adoptionCheckpoints"][:4] if str(x).strip()]
+            merged[key] = parsed[key].strip()[:MAX_TEXT_CHARS]
+    tags = _clean_list(parsed.get("tags"), 5, MAX_LABEL_CHARS)
+    if tags:
+        merged["tags"] = tags
+    keywords = _clean_list(parsed.get("fitKeywords"), 12, MAX_LABEL_CHARS)
+    if keywords:
+        merged["fitKeywords"] = keywords
+    checkpoints = _clean_list(parsed.get("adoptionCheckpoints"), 4, MAX_TEXT_CHARS)
+    if len(checkpoints) >= 3:
+        merged["adoptionCheckpoints"] = checkpoints
     if isinstance(parsed.get("fitDimensions"), dict):
         dims = dict(merged["fitDimensions"])
         for dk in dims:
             val = parsed["fitDimensions"].get(dk)
-            if isinstance(val, (int, float)):
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
                 dims[dk] = max(1, min(10, round(val)))
         merged["fitDimensions"] = dims
-
     return merged
 
 

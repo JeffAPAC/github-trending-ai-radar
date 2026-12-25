@@ -225,6 +225,21 @@ def build_notebooklm_prompts_html(meta: dict[str, Any]) -> str:
 """
 
 
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sheet_safe(value: Any) -> Any:
+    """Stop text from GitHub or a model from running as a spreadsheet formula.
+
+    Google Sheets and Excel run a cell that starts with = + - @ as a formula
+    (CSV injection). Numbers pass through unchanged; such text gets a leading
+    apostrophe so it shows as plain text.
+    """
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
 def write_projects_csv(path: Path, projects: list[dict[str, Any]], last_updated: str) -> None:
     headers = [
         "專案名稱",
@@ -264,38 +279,37 @@ def write_projects_csv(path: Path, projects: list[dict[str, Any]], last_updated:
             ai_formula = (
                 f'=AI("結合Fork比、開源授權與三段描述，用35字繁中評估對我們團隊的導入風險與切入點", A{row_idx}:S{row_idx})'
             )
-            writer.writerow(
-                [
-                    p.get("name", ""),
-                    p.get("category", ""),
-                    p.get("domain", ""),
-                    p.get("language", ""),
-                    p.get("stars") if isinstance(p.get("stars"), int) else "",
-                    p.get("dailyStars") if p.get("starSampleDate") == last_updated and isinstance(p.get("dailyStars"), int) else "",
-                    p.get("forks") if isinstance(p.get("forks"), int) else "",
-                    p.get("forkRatio") if isinstance(p.get("forkRatio"), (int, float)) else "",
-                    p.get("healthSignal", ""),
-                    p.get("license", ""),
-                    p.get("lastPushed", ""),
-                    p.get("heatScore", ""),
-                    p.get("heatLabel", ""),
-                    p.get("addedDate", ""),
-                    p.get("sourceBadge", ""),
-                    p.get("coreFunction", ""),
-                    p.get("architecture", ""),
-                    p.get("valueAndUseCase", ""),
-                    p.get("firstStep", ""),
-                    dims.get("frontendUi", 0),
-                    dims.get("docsReport", 0),
-                    dims.get("videoMarketing", 0),
-                    dims.get("securityCompliance", 0),
-                    dims.get("localInference", 0),
-                    dims.get("multiAgent", 0),
-                    dims.get("contextToken", 0),
-                    p.get("url", ""),
-                    ai_formula,
-                ]
-            )
+            data_cells = [
+                p.get("name", ""),
+                p.get("category", ""),
+                p.get("domain", ""),
+                p.get("language", ""),
+                p.get("stars") if isinstance(p.get("stars"), int) else "",
+                p.get("dailyStars") if p.get("starSampleDate") == last_updated and isinstance(p.get("dailyStars"), int) else "",
+                p.get("forks") if isinstance(p.get("forks"), int) else "",
+                p.get("forkRatio") if isinstance(p.get("forkRatio"), (int, float)) else "",
+                p.get("healthSignal", ""),
+                p.get("license", ""),
+                p.get("lastPushed", ""),
+                p.get("heatScore", ""),
+                p.get("heatLabel", ""),
+                p.get("addedDate", ""),
+                p.get("sourceBadge", ""),
+                p.get("coreFunction", ""),
+                p.get("architecture", ""),
+                p.get("valueAndUseCase", ""),
+                p.get("firstStep", ""),
+                dims.get("frontendUi", 0),
+                dims.get("docsReport", 0),
+                dims.get("videoMarketing", 0),
+                dims.get("securityCompliance", 0),
+                dims.get("localInference", 0),
+                dims.get("multiAgent", 0),
+                dims.get("contextToken", 0),
+                p.get("url", ""),
+            ]
+            # 只有最後一欄是刻意放的 =AI() 公式，其餘欄位都當成純文字
+            writer.writerow([*map(sheet_safe, data_cells), ai_formula])
 
 
 def write_summary_csv(path: Path, meta: dict[str, Any], projects: list[dict[str, Any]]) -> None:
