@@ -52,3 +52,7 @@ python3 -m unittest discover -s scripts
 [Suggest a project](https://github.com/JeffAPAC/github-trending-ai-radar/issues/new?template=suggest-project.yml), [report a bug](https://github.com/JeffAPAC/github-trending-ai-radar/issues/new?template=bug.yml), or see [`CONTRIBUTING.md`](CONTRIBUTING.md). Security issues: [`SECURITY.md`](SECURITY.md).
 
 Related: [WakeBriefing](https://github.com/JeffAPAC/ai-macro-intel-briefing), an overnight markets and AI news brief for Taiwan.
+
+## License
+
+[MIT](LICENSE). Each project listed on the radar has its own license; check its LICENSE before use.

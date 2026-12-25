@@ -13,7 +13,8 @@ GitHub Trending AI Radar — Google AI Pro 實戰包匯出與 Drive 原地同步
    - 03_原始資料快照備份（5TB空間活化）：
      * projects_snapshot_<date>.json + ai_digest.md
 2. 加上 `--sync-drive` 時：
-   - 首次執行自動建立 Google Drive 資料夾 `GitHub_AI_Radar_GoogleAI實戰包` 並記錄 ID 至 `scripts/drive_manifest.json`
+   - 首次設定需加 `--init-drive`：建立 Google Drive 資料夾 `GitHub_AI_Radar_GoogleAI實戰包` 並記錄 ID 至本機的 `scripts/drive_manifest.json`（已列入 .gitignore，不進公開 repo）
+   - 找不到 manifest 又沒加 `--init-drive` 時直接停止，避免重複建檔
    - 後續執行一律使用 `gdrive mutate update` 原地更新（保留網址與 NotebookLM 1-click Sync 連結，不重複建檔）
 
 使用方式：
@@ -380,6 +381,7 @@ def upsert_drive_file(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Export AI Radar Google AI Pro Pack and optionally sync to Google Drive.")
     parser.add_argument("--sync-drive", action="store_true", help="Upload or update files in-place on Google Drive")
+    parser.add_argument("--init-drive", action="store_true", help="With --sync-drive: allow creating new Drive folders when scripts/drive_manifest.json is missing (first-time setup only)")
     args = parser.parse_args()
 
     meta, dimensions, projects = load_dataset()
@@ -406,6 +408,14 @@ def main() -> int:
 
     if not args.sync_drive:
         return 0
+
+    if not MANIFEST_PATH.exists() and not args.init_drive:
+        print(
+            f"[drive] 找不到 {MANIFEST_PATH}，為避免在 Drive 重複建檔已停止。\n"
+            "        以前同步過的話，請先依 AGENTS.md 從 git 歷史還原這個檔案；第一次設定才加 --init-drive。",
+            file=sys.stderr,
+        )
+        return 1
 
     manifest: dict[str, Any] = {}
     if MANIFEST_PATH.exists():

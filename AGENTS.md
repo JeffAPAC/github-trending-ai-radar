@@ -14,20 +14,17 @@
   ```bash
   python3 scripts/export_ai_pack.py --sync-drive
   ```
-  All mapped IDs are persisted in `scripts/drive_manifest.json`.
+  All mapped IDs are persisted in the local, gitignored `scripts/drive_manifest.json` (see below).
 
-## Live URLs & Mapped Google Drive IDs
+## Live URLs & Google Drive IDs
 - **Live GitHub Pages**: `https://jeffapac.github.io/github-trending-ai-radar/`
 - **GitHub Repository**: `JeffAPAC/github-trending-ai-radar`
-- **Google Drive Root Folder (`GitHub_AI_Radar_GoogleAI實戰包`)**: `1jHdesa2lD3DtR930pA9lkvsUI3mKYJbi`
-  - `01_NotebookLM知識庫來源（原生GoogleDocs）`: `1m214xGjrBHhREVtrlSqJJL-JvK1efEbB`
-    - `01_GitHub_AI_Radar_總覽與統計儀表板報告`: `1BBKOKvYMQD6uk5pMkCyZeC762Su1c2RxO99i44zjZMA`
-    - `02_NotebookLM提問模板與專案適配評估指南`: `1wnrMajUP4xHvhIoN1ZKlJv2eWBx4sDvGC3eYB793xVU`
-  - `02_GoogleSheets專案統計與適配分析表（支援Gemini與=AI公式）`: `1BZGeVGfkB2hT1miL5o0uyqrjWL9bkFDG`
-    - `01_GitHub_AI_Radar_專案總表與7維度評分`: `1Z9MWwWx7XY4dA4ZPm45pZ69ILkED6QHV7uiFG2m1eao`
-    - `02_AI領域與分類統計彙總表`: `1QR3ZNNpfPzoYYC82uie4iDNiXds9FaUiHPwL580ApG4`
-  - `03_原始資料快照備份（5TB空間活化）`: `1zPZ6fmW-x8TnzE0kbiIBmzua9Xm9hpCg`
-    - `ai_digest.md`: `1o2c1niASzeIZ-zsyP7Yqv2J72UKbolJq`
+- **Google Drive folder and file IDs are NOT kept in this public repo.** They live only in the local, gitignored `scripts/drive_manifest.json`. Never commit that file or paste its IDs into any tracked file.
+- If `scripts/drive_manifest.json` is missing on a machine that synced before, restore it from git history before syncing, otherwise a sync would create a second set of Drive files and break the NotebookLM links:
+  ```bash
+  git show "$(git log -1 --format=%H --diff-filter=D -- scripts/drive_manifest.json)^:scripts/drive_manifest.json" > scripts/drive_manifest.json
+  ```
+  `export_ai_pack.py --sync-drive` refuses to run without the manifest; only pass `--init-drive` for a genuinely first-time setup.
 
 ## Architecture Notes
 - Pure static single-page web app (`index.html` + `src/styles.css` + `src/data/projects.js` + `src/app.js`) designed for zero-build GitHub Pages deployment.

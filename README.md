@@ -8,12 +8,13 @@
 [![測試](https://github.com/JeffAPAC/github-trending-ai-radar/actions/workflows/tests.yml/badge.svg)](https://github.com/JeffAPAC/github-trending-ai-radar/actions/workflows/tests.yml)
 [![GitHub stars](https://img.shields.io/github/stars/JeffAPAC/github-trending-ai-radar?style=flat&color=0f7a5c)](https://github.com/JeffAPAC/github-trending-ai-radar/stargazers)
 [![最後更新](https://img.shields.io/github/last-commit/JeffAPAC/github-trending-ai-radar?label=最後更新)](https://github.com/JeffAPAC/github-trending-ai-radar/commits/main)
+[![授權](https://img.shields.io/github/license/JeffAPAC/github-trending-ai-radar)](LICENSE)
 ![免建置](https://img.shields.io/badge/免建置-純靜態網頁-1c2a5c)
 [![歡迎 PR](https://img.shields.io/badge/PR-歡迎-b94a14)](CONTRIBUTING.md)
 
 ### [打開今天的雷達](https://jeffapac.github.io/github-trending-ai-radar/)
 
-[功能](#功能) · [自己做一份](#自己做一份) · [它怎麼運作](#它怎麼運作) · [限制](#先知道這些限制) · [參與](#一起讓它更好) · [English](README.en.md)
+[功能](#功能) · [自己做一份](#自己做一份) · [它怎麼運作](#它怎麼運作) · [限制](#先知道這些限制) · [參與](#一起讓它更好) · [授權](#授權) · [English](README.en.md)
 
 [![雷達首頁：左邊是收錄專案數與星數統計，右邊是 AI 領域分佈圓環圖，下面是今日焦點卡片](docs/screenshot.jpg)](https://jeffapac.github.io/github-trending-ai-radar/)
 
@@ -133,3 +134,7 @@ python3 -m unittest discover -s scripts                       # 跑測試
 [![Star History Chart](https://api.star-history.com/svg?repos=JeffAPAC/github-trending-ai-radar&type=Date)](https://star-history.com/#JeffAPAC/github-trending-ai-radar&Date)
 
 覺得有用的話，按右上角的 ⭐ Star，讓更多人找到它。
+
+## 授權
+
+[MIT](LICENSE)。程式碼可以自由使用、修改和商用，保留版權聲明即可。雷達裡列出的各個專案有各自的授權，請以對方的 LICENSE 為準。
