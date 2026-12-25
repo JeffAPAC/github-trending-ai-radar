@@ -39,7 +39,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 
 from add_project_lib import (  # noqa: E402
     DOMAIN_DEFAULT_DIMS,
-    VALID_CATEGORIES,
+    TAIPEI_TZ,
     VALID_DOMAINS,
     compute_heat_score,
     format_stars,
@@ -51,7 +51,6 @@ from add_project_lib import (  # noqa: E402
 
 GITHUB_API_BASE = "https://api.github.com"
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-TAIPEI_TZ = dt.timezone(dt.timedelta(hours=8))
 
 PERMISSIVE_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unlicense", "0BSD", "CC0-1.0"}
 COPYLEFT_OR_RESTRICTED = {"AGPL-3.0", "GPL-3.0", "GPL-2.0", "LGPL-3.0", "BUSL-1.1", "SSPL-1.0", "NOASSERTION"}

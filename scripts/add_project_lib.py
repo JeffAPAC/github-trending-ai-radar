@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import math
 import re
@@ -11,6 +12,10 @@ from typing import Any
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_JS_PATH = ROOT_DIR / "src" / "data" / "projects.js"
 DIGEST_PATH = ROOT_DIR / "src" / "data" / "ai_digest.md"
+
+# 網站與排程的日期一律以台灣時間為準
+TAIPEI_TZ = dt.timezone(dt.timedelta(hours=8))
+DATASET_VARS = ("RADAR_META", "RADAR_DIMENSIONS", "RADAR_PROJECTS")
 
 VALID_CATEGORIES = ["熱門 Top 3", "竄紅黑馬", "高熱延續"]
 VALID_DOMAINS = [
@@ -80,6 +85,10 @@ DOMAIN_DEFAULT_DIMS: dict[str, dict[str, int]] = {
 }
 
 
+def taipei_today() -> dt.date:
+    return dt.datetime.now(TAIPEI_TZ).date()
+
+
 def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
@@ -98,28 +107,37 @@ def compute_heat_score(stars: int | None, daily_stars: int | None) -> int:
     return max(50, min(100, base + boost))
 
 
-def load_dataset() -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
-    raw = DATA_JS_PATH.read_text(encoding="utf-8")
+def parse_dataset(raw: str, source: str = "projects.js") -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Read the three `window.X = <JSON>;` assignments from the dataset file.
 
-    def extract_json(var_name: str) -> Any:
-        pattern = rf"window\.{var_name}\s*=\s*(\{{[\s\S]*?\}}|\[[\s\S]*?\]);"
-        match = re.search(pattern, raw)
-        if not match:
-            raise ValueError(f"無法在 {DATA_JS_PATH} 中解析 window.{var_name}")
-        return json.loads(match.group(1))
-
-    meta = extract_json("RADAR_META")
-    dimensions = extract_json("RADAR_DIMENSIONS")
-    projects = extract_json("RADAR_PROJECTS")
+    The JSON decoder reads each value to its real end, so text such as `];`
+    inside a project description cannot cut a value short.
+    """
+    decoder = json.JSONDecoder()
+    values = []
+    for var_name in DATASET_VARS:
+        marker = re.search(rf"window\.{var_name}\s*=\s*", raw)
+        if not marker:
+            raise ValueError(f"無法在 {source} 中解析 window.{var_name}")
+        try:
+            value, _ = decoder.raw_decode(raw, marker.end())
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{source} 的 window.{var_name} 不是合法 JSON：{exc}") from exc
+        values.append(value)
+    meta, dimensions, projects = values
     return meta, dimensions, projects
 
 
-def save_dataset(
+def load_dataset(path: Path = DATA_JS_PATH) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    return parse_dataset(path.read_text(encoding="utf-8"), source=str(path))
+
+
+def render_dataset_js(
     meta: dict[str, Any],
     dimensions: list[dict[str, Any]],
     projects: list[dict[str, Any]],
-) -> None:
-    content = (
+) -> str:
+    return (
         "/**\n"
         " * GitHub Trending AI Radar — Project Dataset\n"
         " *\n"
@@ -138,12 +156,25 @@ def save_dataset(
         "  };\n"
         "}\n"
     )
-    DATA_JS_PATH.write_text(content, encoding="utf-8")
 
 
-def rebuild_digest(meta: dict[str, Any], projects: list[dict[str, Any]]) -> None:
-    cat_counts: dict[str, int] = {c: 0 for c in VALID_CATEGORIES}
-    dom_counts: dict[str, int] = {d: 0 for d in VALID_DOMAINS}
+def save_dataset(
+    meta: dict[str, Any],
+    dimensions: list[dict[str, Any]],
+    projects: list[dict[str, Any]],
+    path: Path = DATA_JS_PATH,
+) -> None:
+    path.write_text(render_dataset_js(meta, dimensions, projects), encoding="utf-8")
+
+
+def md_cell(value: Any) -> str:
+    """Keep one value inside one Markdown table cell."""
+    return " ".join(str(value).split()).replace("|", "\\|")
+
+
+def render_digest(meta: dict[str, Any], projects: list[dict[str, Any]]) -> str:
+    cat_counts: dict[str, int] = dict.fromkeys(VALID_CATEGORIES, 0)
+    dom_counts: dict[str, int] = dict.fromkeys(VALID_DOMAINS, 0)
     total_stars = 0
 
     for p in projects:
@@ -172,9 +203,106 @@ def rebuild_digest(meta: dict[str, Any], projects: list[dict[str, Any]]) -> None
     ]
 
     for p in projects:
-        lines.append(
-            f"| [{p['name']}]({p['url']}) | {p['category']} | {p['domain']} | "
-            f"{p['language']} | {p['heatLabel']} | {p.get('addedDate', '')} |"
-        )
+        cells = [
+            f"[{md_cell(p['name'])}]({p['url']})",
+            md_cell(p["category"]),
+            md_cell(p["domain"]),
+            md_cell(p["language"]),
+            md_cell(p["heatLabel"]),
+            md_cell(p.get("addedDate", "")),
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
 
-    DIGEST_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return "\n".join(lines) + "\n"
+
+
+def rebuild_digest(meta: dict[str, Any], projects: list[dict[str, Any]], path: Path = DIGEST_PATH) -> None:
+    path.write_text(render_digest(meta, projects), encoding="utf-8")
+
+
+def _optional_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    return int(value)
+
+
+def _text(raw: dict[str, Any], key: str, default: str) -> str:
+    value = raw.get(key)
+    return str(value).strip() if value not in (None, "") else default
+
+
+def normalize_project(raw: dict[str, Any], today: str) -> dict[str, Any]:
+    """Turn one hand-written project record into the full shape app.js reads."""
+    name = str(raw["name"]).strip()
+    category = _text(raw, "category", "高熱延續")
+    if category not in VALID_CATEGORIES:
+        raise ValueError(f"無效分類 '{category}'，請使用：{', '.join(VALID_CATEGORIES)}")
+
+    domain = _text(raw, "domain", "開發工具")
+    if domain not in VALID_DOMAINS:
+        raise ValueError(f"無效領域 '{domain}'，請使用：{', '.join(VALID_DOMAINS)}")
+
+    stars = _optional_int(raw.get("stars"))
+    daily_stars = _optional_int(raw.get("dailyStars"))
+
+    if daily_stars and stars:
+        default_heat_label = f"日增約 +{daily_stars:,} Stars（總星數約 {stars:,}）"
+    elif stars:
+        default_heat_label = f"總星數約 {stars:,}"
+    else:
+        default_heat_label = f"{today[:7]} 持續高頻更新"
+
+    return {
+        "id": raw.get("id") or slugify(name),
+        "name": name,
+        "category": category,
+        "language": _text(raw, "language", "Unknown"),
+        "domain": domain,
+        "url": raw.get("url") or f"https://github.com/{name}",
+        "stars": stars,
+        "starsDisplay": raw.get("starsDisplay") or format_stars(stars),
+        "dailyStars": daily_stars,
+        "heatLabel": raw.get("heatLabel") or default_heat_label,
+        "heatScore": int(raw.get("heatScore") or compute_heat_score(stars, daily_stars)),
+        "addedDate": raw.get("addedDate") or today,
+        "sourceBadge": raw.get("sourceBadge") or f"{today} 焦點",
+        "coreFunction": raw["coreFunction"].strip(),
+        "architecture": raw["architecture"].strip(),
+        "valueAndUseCase": raw["valueAndUseCase"].strip(),
+        "tags": raw.get("tags") or [domain, raw.get("language") or "Open Source"],
+        "fitDimensions": raw.get("fitDimensions") or DOMAIN_DEFAULT_DIMS[domain].copy(),
+        "fitKeywords": raw.get("fitKeywords") or [domain.lower(), name.split("/")[-1].lower()],
+        "whyFitSummary": raw.get("whyFitSummary") or raw["valueAndUseCase"].strip(),
+        "firstStep": raw.get("firstStep")
+        or f"先檢視 {name} 的 README 與快速入門範例，於沙箱分支建立最小可行 PoC。",
+        "adoptionCheckpoints": raw.get("adoptionCheckpoints")
+        or [
+            "確認授權條款、相依執行環境與團隊技術棧相容性",
+            "於隔離環境驗證核心功能與邊界案例",
+            "評估資料隱私、安全權限與維運成本",
+        ],
+    }
+
+
+def upsert_projects(
+    projects: list[dict[str, Any]], incoming: list[dict[str, Any]], prepend: bool
+) -> tuple[int, int]:
+    """Replace projects with the same id in place; add the rest. Returns (added, updated)."""
+    added = 0
+    updated = 0
+    by_id = {p["id"]: idx for idx, p in enumerate(projects)}
+
+    for item in incoming:
+        pid = item["id"]
+        if pid in by_id:
+            projects[by_id[pid]] = item
+            updated += 1
+        else:
+            if prepend:
+                projects.insert(0, item)
+                by_id = {p["id"]: idx for idx, p in enumerate(projects)}
+            else:
+                projects.append(item)
+                by_id[pid] = len(projects) - 1
+            added += 1
+    return added, updated
