@@ -39,6 +39,8 @@ A GitHub Actions job runs daily at 00:00 UTC, refreshes repository stats with th
 python3 -m http.server 8080
 python3 scripts/fetch-daily-trending.py --dry-run
 python3 -m unittest discover -s scripts
+ruff check .            # lint (pip install ruff)
+node --check src/app.js
 ```
 
 ## Limits

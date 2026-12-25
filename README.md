@@ -80,7 +80,10 @@ GitHub Actions：每天 00:00 UTC（台灣時間 08:00）
 
 ```text
 github-trending-ai-radar/
-├── index.html                  # 單頁式主畫面
+├── index.html                  # 單頁式主畫面（含 SEO / 社群分享標籤）
+├── 404.html                    # 找不到頁面時的提示頁
+├── sitemap.xml                 # 給搜尋引擎的網址清單
+├── favicon.svg, apple-touch-icon.png
 ├── src/
 │   ├── app.js                  # 篩選、搜尋、SVG 圖表、Modal 與適配度分析
 │   ├── styles.css              # 深淺色主題、卡片與雷達圖樣式
@@ -93,9 +96,11 @@ github-trending-ai-radar/
 │   ├── add_project_lib.py      # 共用解析與摘要重建
 │   ├── export_ai_pack.py       # 匯出 CSV 與報告（NotebookLM、Google Sheets）
 │   ├── sample-daily.json       # 批次匯入範本
-│   └── test_daily_trending.py  # 測試
-├── docs/screenshot.jpg
-├── .github/workflows/          # daily-radar.yml（排程與部署）、tests.yml（PR 測試）
+│   └── test_*.py               # 單元測試（不連網）
+├── docs/screenshot.jpg         # README 截圖，也是社群分享預覽圖
+├── .github/workflows/          # daily-radar.yml（排程與部署）、tests.yml（lint 與測試）
+├── pyproject.toml              # ruff 設定
+├── CHANGELOG.md                # 版本變更紀錄
 ├── AGENTS.md                   # 給 AI 協作工具的說明
 └── CONTRIBUTING.md
 ```
@@ -107,6 +112,8 @@ python3 -m http.server 8080                                   # 打開 http://lo
 python3 scripts/fetch-daily-trending.py --dry-run             # 試抓一次，不寫檔
 python3 scripts/add-project.py --from-json scripts/sample-daily.json --date 2026-12-20
 python3 -m unittest discover -s scripts                       # 跑測試
+ruff check .                                                  # Python lint（pip install ruff）
+node --check src/app.js                                       # 前端語法檢查
 ```
 
 全部只用 Python 標準函式庫。
