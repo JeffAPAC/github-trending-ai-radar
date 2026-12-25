@@ -4,18 +4,86 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GitHub Trending AI Radar &amp; 專案適配度分析器</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2310b981' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='24' height='24' rx='6' fill='%23090e13' stroke='none'/%3E%3Ccircle cx='12' cy='12' r='8' stroke-opacity='0.4'/%3E%3Ccircle cx='12' cy='12' r='4' stroke-opacity='0.75'/%3E%3Cpath d='M12 12L17.5 6.5'/%3E%3Ccircle cx='12' cy='12' r='1.3' fill='%2310b981' stroke='none'/%3E%3C/svg%3E" />
   <meta name="description" content="每日自動追蹤 GitHub Trending AI 開源熱點與高價值代理基建，支援多維度篩選、詳情導入檢查點與互動式七維專案適配度分析。" />
+  <link rel="canonical" href="https://jeffapac.github.io/github-trending-ai-radar/" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#090e13" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f4f6f3" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+
+  <!-- Social sharing previews (Open Graph / Twitter / LINE / Slack) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="GitHub Trending AI Radar" />
+  <meta property="og:locale" content="zh_TW" />
+  <meta property="og:url" content="https://jeffapac.github.io/github-trending-ai-radar/" />
+  <meta property="og:title" content="GitHub Trending AI Radar &amp; 專案適配度分析器" />
+  <meta property="og:description" content="每日自動追蹤 GitHub Trending AI 開源熱點與高價值代理基建，支援多維度篩選、詳情導入檢查點與互動式七維專案適配度分析。" />
+  <meta property="og:image" content="https://jeffapac.github.io/github-trending-ai-radar/docs/screenshot.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="800" />
+  <meta property="og:image:alt" content="GitHub Trending AI Radar 首頁截圖：總覽統計、領域分佈圓環圖與今日焦點卡片" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="GitHub Trending AI Radar &amp; 專案適配度分析器" />
+  <meta name="twitter:description" content="每日自動追蹤 GitHub Trending AI 開源熱點與高價值代理基建，支援多維度篩選、詳情導入檢查點與互動式七維專案適配度分析。" />
+  <meta name="twitter:image" content="https://jeffapac.github.io/github-trending-ai-radar/docs/screenshot.jpg" />
+  <meta name="twitter:image:alt" content="GitHub Trending AI Radar 首頁截圖：總覽統計、領域分佈圓環圖與今日焦點卡片" />
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://jeffapac.github.io/github-trending-ai-radar/#website",
+          "url": "https://jeffapac.github.io/github-trending-ai-radar/",
+          "name": "GitHub Trending AI Radar",
+          "inLanguage": "zh-Hant"
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://jeffapac.github.io/github-trending-ai-radar/#app",
+          "name": "GitHub Trending AI Radar & 專案適配度分析器",
+          "url": "https://jeffapac.github.io/github-trending-ai-radar/",
+          "description": "每日自動追蹤 GitHub Trending AI 開源熱點與高價值代理基建，支援多維度篩選、詳情導入檢查點與互動式七維專案適配度分析。",
+          "applicationCategory": "DeveloperApplication",
+          "operatingSystem": "Any (web browser)",
+          "browserRequirements": "Requires JavaScript",
+          "inLanguage": "zh-Hant",
+          "isAccessibleForFree": true,
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "screenshot": "https://jeffapac.github.io/github-trending-ai-radar/docs/screenshot.jpg",
+          "isPartOf": { "@id": "https://jeffapac.github.io/github-trending-ai-radar/#website" },
+          "license": "https://opensource.org/licenses/MIT"
+        }
+      ]
+    }
+  </script>
+
+  <!-- Apply the saved or system theme before first paint (avoids a dark flash for light-mode users) -->
+  <script>
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem("radar_theme"); } catch (e) { /* storage blocked */ }
+      if (theme !== "light" && theme !== "dark") {
+        theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
 
   <!-- Preconnect & Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://avatars.githubusercontent.com" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = {
+    // Guard: if the CDN is blocked or offline, the page should still run app.js
+    if (window.tailwind) tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
