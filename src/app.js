@@ -184,6 +184,32 @@
       .replace(/'/g, "&#39;");
   }
 
+  /** Only http(s) URLs may become links or image sources (data comes from GitHub / a model). */
+  function safeUrl(url) {
+    try {
+      const parsed = new URL(String(url ?? ""), window.location.href);
+      return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function getProject(projectId) {
+    return PROJECTS.find((p) => p.id === projectId) || null;
+  }
+
+  /**
+   * One listener on a container instead of one per rendered child; survives re-renders.
+   * The handler receives the matched element and the event.
+   */
+  function delegate(container, eventType, selector, handler) {
+    if (!container) return;
+    container.addEventListener(eventType, (event) => {
+      const target = event.target instanceof Element ? event.target.closest(selector) : null;
+      if (target && container.contains(target)) handler(target, event);
+    });
+  }
+
   function loadCheckpoints() {
     try {
       const raw = localStorage.getItem("radar_checkpoints_v1");
@@ -259,7 +285,7 @@
   }
 
   function getAvatarUrl(project) {
-    if (project.avatarUrl) return project.avatarUrl;
+    if (project.avatarUrl) return safeUrl(project.avatarUrl);
     const { owner } = getOwnerAndRepo(project.name);
     if (!owner) return "";
     return `https://github.com/${encodeURIComponent(owner)}.png?size=96`;
@@ -304,8 +330,11 @@
     } catch {
       saved = null;
     }
-    const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-    applyTheme(saved || (prefersLight ? "light" : "dark"), false);
+    if (saved !== "light" && saved !== "dark") {
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      saved = prefersLight ? "light" : "dark";
+    }
+    applyTheme(saved, false);
   }
 
   function applyTheme(theme, persist = true) {
@@ -437,16 +466,6 @@
       })
       .join("");
 
-    dom.spotlightGrid.querySelectorAll("[data-spotlight-open]").forEach((card) => {
-      const id = card.getAttribute("data-spotlight-open");
-      card.addEventListener("click", () => openModal(id));
-      card.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openModal(id);
-        }
-      });
-    });
   }
 
   function renderHeroDomainChart() {
@@ -531,13 +550,6 @@
       state.domain === "全部領域"
         ? `顯示全部 ${META.domains.length} 個領域`
         : `目前篩選領域：${state.domain}（再次點擊取消）`;
-
-    dom.domainDonutSvg.querySelectorAll("[data-domain-slice]").forEach((el) => {
-      el.addEventListener("click", () => toggleDomainFromChart(el.getAttribute("data-domain-slice")));
-    });
-    dom.domainLegendList.querySelectorAll("[data-domain-legend]").forEach((el) => {
-      el.addEventListener("click", () => toggleDomainFromChart(el.getAttribute("data-domain-legend")));
-    });
   }
 
   function renderHeroStarsChart() {
@@ -573,10 +585,6 @@
           .join("")}
       </div>
     `;
-
-    dom.starsBarSvg.querySelectorAll("[data-open-modal]").forEach((btn) => {
-      btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
-    });
   }
 
   function updateHeroChartTabs() {
@@ -646,16 +654,24 @@
     return (right ?? 0) - (left ?? 0) || a.name.localeCompare(b.name);
   }
 
+  /** Filters shared by the wall and the category/domain chip counts (everything except category and domain). */
+  function passesBaseFilters(p) {
+    if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
+    if (state.onlyPermissive && p.licenseTier !== "permissive") return false;
+    if (state.onlyShortlist && !state.shortlist.has(p.id)) return false;
+    return matchesSearch(p, state.search);
+  }
+
+  function matchesCategory(p) {
+    return state.category === "全部" || p.category === state.category;
+  }
+
+  function matchesDomain(p) {
+    return state.domain === "全部領域" || p.domain === state.domain;
+  }
+
   function getFilteredProjects() {
-    let list = PROJECTS.filter((p) => {
-      if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
-      if (state.onlyPermissive && p.licenseTier !== "permissive") return false;
-      if (state.onlyShortlist && !state.shortlist.has(p.id)) return false;
-      if (state.category !== "全部" && p.category !== state.category) return false;
-      if (state.domain !== "全部領域" && p.domain !== state.domain) return false;
-      if (!matchesSearch(p, state.search)) return false;
-      return true;
-    });
+    let list = PROJECTS.filter((p) => passesBaseFilters(p) && matchesCategory(p) && matchesDomain(p));
 
     if (state.sort === "stars-desc") {
       list = [...list].sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1));
@@ -672,22 +688,12 @@
   }
 
   function renderFilterControls() {
-    const baseFilter = (p) => {
-      if (state.onlyToday && p.addedDate !== META.lastUpdated) return false;
-      if (state.onlyPermissive && p.licenseTier !== "permissive") return false;
-      if (state.onlyShortlist && !state.shortlist.has(p.id)) return false;
-      if (!matchesSearch(p, state.search)) return false;
-      return true;
-    };
-
     const categories = ["全部", ...META.categories];
     dom.categoryFilters.innerHTML = categories
       .map((cat) => {
-        const count = PROJECTS.filter((p) => {
-          if (!baseFilter(p)) return false;
-          if (state.domain !== "全部領域" && p.domain !== state.domain) return false;
-          return cat === "全部" ? true : p.category === cat;
-        }).length;
+        const count = PROJECTS.filter(
+          (p) => passesBaseFilters(p) && matchesDomain(p) && (cat === "全部" || p.category === cat)
+        ).length;
         const active = state.category === cat ? "is-active" : "";
         return `
           <button
@@ -704,11 +710,9 @@
     const domains = ["全部領域", ...META.domains];
     dom.domainFilters.innerHTML = domains
       .map((domName) => {
-        const count = PROJECTS.filter((p) => {
-          if (!baseFilter(p)) return false;
-          if (state.category !== "全部" && p.category !== state.category) return false;
-          return domName === "全部領域" ? true : p.domain === domName;
-        }).length;
+        const count = PROJECTS.filter(
+          (p) => passesBaseFilters(p) && matchesCategory(p) && (domName === "全部領域" || p.domain === domName)
+        ).length;
         const active = state.domain === domName ? "is-active" : "";
         const dotColor = DOMAIN_COLORS[domName];
         const dotHtml = dotColor
@@ -726,20 +730,6 @@
           </button>`;
       })
       .join("");
-
-    dom.categoryFilters.querySelectorAll("[data-category]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.category = btn.getAttribute("data-category");
-        renderAllProjectViews();
-      });
-    });
-
-    dom.domainFilters.querySelectorAll("[data-domain]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.domain = btn.getAttribute("data-domain");
-        renderAllProjectViews();
-      });
-    });
 
     if (dom.filterPermissiveBtn) {
       dom.filterPermissiveBtn.classList.toggle("is-active", state.onlyPermissive);
@@ -790,197 +780,189 @@
 
     dom.emptyState.classList.add("hidden");
 
-    dom.projectGrid.innerHTML = filtered
-      .map((p, idx) => {
-        const { owner, repo } = getOwnerAndRepo(p.name);
-        const langColor = getLanguageColor(p.language);
-        const catClass = getCategoryBadgeClass(p.category);
-        const isToday = p.addedDate === META.lastUpdated;
-        const heatFillClass = p.heatScore >= 90 ? "heat-fill-high" : "heat-fill-mid";
-        const delayMs = Math.min(idx * 25, 220);
+    dom.projectGrid.innerHTML = filtered.map(renderProjectCard).join("");
+  }
 
-        const isStarred = state.shortlist.has(p.id);
-        const isCompared = state.compareIds.includes(p.id);
+  function renderCardTelemetry(p) {
+    if (typeof p.forkRatio !== "number" && !p.license) return "";
+    return `
+      <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+        ${
+          p.healthSignal
+            ? `<span class="health-pill ${getHealthPillClass(p.healthLevel)}" title="依 Fork/Star 比與近期推送活躍度綜合評估（防刷星體檢）">${escapeHtml(p.healthSignal)}</span>`
+            : ""
+        }
+        ${
+          typeof p.forkRatio === "number"
+            ? `<span class="health-pill font-mono-num" title="總計 ${(p.forks || 0).toLocaleString("en-US")} Forks（健康開源專案通常為 8%–25%）">⑂ ${p.forkRatio}%</span>`
+            : ""
+        }
+        ${
+          p.license
+            ? `<span class="health-pill ${getLicensePillClass(p.licenseTier)}" title="${
+                p.licenseTier === "permissive"
+                  ? "商用友善開源授權"
+                  : p.licenseTier === "review"
+                    ? "需注意授權條款（Copyleft / Custom）"
+                    : "尚未標註標準授權"
+              }">${escapeHtml(p.license)}</span>`
+            : ""
+        }
+        ${
+          p.lastPushed
+            ? `<span class="font-mono-num ml-auto text-[10px] text-muted" title="GitHub 最近程式碼推送日期">推 ${escapeHtml(p.lastPushed.slice(5))}</span>`
+            : ""
+        }
+      </div>`;
+  }
 
-        const dailyBadge = state.sort === "stars-7d-desc"
-          ? `<span class="text-[11px] text-muted">近 7 日 ${formatSevenDayStars(p)}</span>`
-          : p.starSampleDate === META.lastUpdated && p.dailyStars > 0
-          ? `<span class="badge-surge font-mono-num rounded-md px-2 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
-          : "";
+  function renderProjectCard(p, idx) {
+    const { owner, repo } = getOwnerAndRepo(p.name);
+    const langColor = getLanguageColor(p.language);
+    const catClass = getCategoryBadgeClass(p.category);
+    const isToday = p.addedDate === META.lastUpdated;
+    const heatFillClass = p.heatScore >= 90 ? "heat-fill-high" : "heat-fill-mid";
+    const delayMs = Math.min(idx * 25, 220);
 
-        const telemetryHtml =
-          typeof p.forkRatio === "number" || p.license
-            ? `
-              <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                ${
-                  p.healthSignal
-                    ? `<span class="health-pill ${getHealthPillClass(p.healthLevel)}" title="依 Fork/Star 比與近期推送活躍度綜合評估（防刷星體檢）">${escapeHtml(p.healthSignal)}</span>`
-                    : ""
-                }
-                ${
-                  typeof p.forkRatio === "number"
-                    ? `<span class="health-pill font-mono-num" title="總計 ${(p.forks || 0).toLocaleString("en-US")} Forks（健康開源專案通常為 8%–25%）">⑂ ${p.forkRatio}%</span>`
-                    : ""
-                }
-                ${
-                  p.license
-                    ? `<span class="health-pill ${getLicensePillClass(p.licenseTier)}" title="${
-                        p.licenseTier === "permissive"
-                          ? "商用友善開源授權"
-                          : p.licenseTier === "review"
-                            ? "需注意授權條款（Copyleft / Custom）"
-                            : "尚未標註標準授權"
-                      }">${escapeHtml(p.license)}</span>`
-                    : ""
-                }
-                ${
-                  p.lastPushed
-                    ? `<span class="font-mono-num ml-auto text-[10px] text-muted" title="GitHub 最近程式碼推送日期">推 ${escapeHtml(p.lastPushed.slice(5))}</span>`
-                    : ""
-                }
-              </div>`
-            : "";
+    const isStarred = state.shortlist.has(p.id);
+    const isCompared = state.compareIds.includes(p.id);
 
-        return `
-          <article
-            class="surface-card surface-card-interactive animate-fade-rise flex flex-col justify-between rounded-2xl p-5"
-            style="animation-delay: ${delayMs}ms;"
-            data-project-id="${escapeHtml(p.id)}"
-          >
-            <div>
-              <!-- Top Badges + Shortlist/Compare Quick Actions -->
-              <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="${catClass} rounded-md px-2 py-0.5 text-[11px] font-semibold">${escapeHtml(p.category)}</span>
-                  <span class="badge-domain rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(p.domain)}</span>
-                  ${isToday ? `<span class="badge-focus rounded-md px-2 py-0.5 text-[11px] font-medium">焦點</span>` : ""}
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-toggle-compare="${escapeHtml(p.id)}"
-                    class="action-pill-btn ${isCompared ? "is-compared" : ""}"
-                    title="加入並排比較（最多 3 個專案）"
-                  >${isCompared ? "✓ 已選對比" : "+ 對比"}</button>
-                  <button
-                    type="button"
-                    data-toggle-star="${escapeHtml(p.id)}"
-                    class="action-pill-btn ${isStarred ? "is-starred" : ""}"
-                    aria-label="${isStarred ? "取消收藏" : "收藏"} ${escapeHtml(p.name)}"
-                    title="加入個人追蹤清單"
-                  >${isStarred ? "★" : "☆"}</button>
-                </div>
-              </div>
+    const dailyBadge = state.sort === "stars-7d-desc"
+      ? `<span class="text-[11px] text-muted">近 7 日 ${formatSevenDayStars(p)}</span>`
+      : p.starSampleDate === META.lastUpdated && p.dailyStars > 0
+      ? `<span class="badge-surge font-mono-num rounded-md px-2 py-0.5 text-[11px] font-semibold">+${p.dailyStars.toLocaleString("en-US")}/日</span>`
+      : "";
 
-              <!-- Avatar + Title + Language -->
-              <div class="flex items-start justify-between gap-2.5">
-                <div class="flex min-w-0 items-center gap-3">
-                  ${renderAvatarHtml(p, "h-10 w-10")}
-                  <div class="min-w-0">
-                    ${owner ? `<div class="truncate text-[11px] font-medium text-muted">${escapeHtml(owner)}</div>` : ""}
-                    <h3 class="truncate text-base font-bold leading-snug text-main">
-                      <button
-                        type="button"
-                        data-open-modal="${escapeHtml(p.id)}"
-                        class="text-left hover:underline focus:outline-none"
-                      >${escapeHtml(repo)}</button>
-                    </h3>
-                  </div>
-                </div>
-                <span class="surface-subtle inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium text-sub">
-                  <span class="h-2 w-2 rounded-full" style="background-color: ${langColor};"></span>
-                  <span>${escapeHtml(p.language)}</span>
-                </span>
-              </div>
+    const telemetryHtml = renderCardTelemetry(p);
 
-              <!-- Star, Heat & Health Telemetry Box -->
-              <div class="surface-subtle mt-3.5 rounded-xl px-3.5 py-2.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="font-mono-num inline-flex items-center gap-1 text-sm font-bold text-main">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color: var(--accent-amber);" aria-hidden="true">
-                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                      </svg>
-                      <span>${escapeHtml(p.starsDisplay)}</span>
-                    </span>
-                    ${dailyBadge}
-                  </div>
-                  <span class="font-mono-num text-[11px] font-medium text-muted">熱度 ${p.heatScore}</span>
-                </div>
-                <div class="heat-track mt-2 h-1.5 w-full" aria-label="熱度指數 ${p.heatScore} / 100">
-                  <div class="heat-fill ${heatFillClass}" style="width: ${p.heatScore}%;"></div>
-                </div>
-                ${telemetryHtml}
-              </div>
-
-              <!-- Structured Three-Part Summary -->
-              <div class="mt-4 space-y-3 text-[13px] leading-relaxed">
-                <div class="card-section-block" style="border-left-color: rgba(16, 185, 129, 0.45);">
-                  <div class="card-section-label">
-                    <span class="card-section-dot" style="background-color: var(--accent-primary);"></span>
-                    <span>核心功能</span>
-                  </div>
-                  <p class="text-main">${escapeHtml(p.coreFunction)}</p>
-                </div>
-
-                <div class="card-section-block" style="border-left-color: rgba(14, 165, 233, 0.45);">
-                  <div class="card-section-label">
-                    <span class="card-section-dot" style="background-color: var(--accent-sky);"></span>
-                    <span>實現原理與操作交互</span>
-                  </div>
-                  <p class="text-sub">${escapeHtml(p.architecture)}</p>
-                </div>
-
-                <div class="card-section-block" style="border-left-color: rgba(245, 158, 11, 0.45);">
-                  <div class="card-section-label">
-                    <span class="card-section-dot" style="background-color: var(--accent-amber);"></span>
-                    <span>核心價值與適用場景</span>
-                  </div>
-                  <p class="text-sub">${escapeHtml(p.valueAndUseCase)}</p>
-                </div>
-              </div>
+    return `
+      <article
+        class="surface-card surface-card-interactive animate-fade-rise flex flex-col justify-between rounded-2xl p-5"
+        style="animation-delay: ${delayMs}ms;"
+        data-project-id="${escapeHtml(p.id)}"
+      >
+        <div>
+          <!-- Top Badges + Shortlist/Compare Quick Actions -->
+          <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="${catClass} rounded-md px-2 py-0.5 text-[11px] font-semibold">${escapeHtml(p.category)}</span>
+              <span class="badge-domain rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(p.domain)}</span>
+              ${isToday ? `<span class="badge-focus rounded-md px-2 py-0.5 text-[11px] font-medium">焦點</span>` : ""}
             </div>
-
-            <!-- Card Footer Actions -->
-            <div class="mt-5 flex items-center justify-between gap-2 border-t border-hairline pt-3.5">
+            <div class="flex items-center gap-1.5">
               <button
                 type="button"
-                data-open-modal="${escapeHtml(p.id)}"
-                class="btn-secondary flex-1 rounded-xl px-3 py-2 text-xs font-semibold"
-              >
-                展開詳情與檢查點
-              </button>
-              <a
-                href="${escapeHtml(p.url)}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="btn-ghost inline-flex items-center gap-1 rounded-xl border border-hairline px-3 py-2 text-xs font-semibold"
-                aria-label="在 GitHub 開啟 ${escapeHtml(p.name)}"
-              >
-                <span>GitHub</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M7 17 17 7"></path>
-                  <path d="M7 7h10v10"></path>
-                </svg>
-              </a>
+                data-toggle-compare="${escapeHtml(p.id)}"
+                class="action-pill-btn ${isCompared ? "is-compared" : ""}"
+                title="加入並排比較（最多 3 個專案）"
+              >${isCompared ? "✓ 已選對比" : "+ 對比"}</button>
+              <button
+                type="button"
+                data-toggle-star="${escapeHtml(p.id)}"
+                class="action-pill-btn ${isStarred ? "is-starred" : ""}"
+                aria-label="${isStarred ? "取消收藏" : "收藏"} ${escapeHtml(p.name)}"
+                title="加入個人追蹤清單"
+              >${isStarred ? "★" : "☆"}</button>
             </div>
-          </article>`;
-      })
-      .join("");
+          </div>
 
-    dom.projectGrid.querySelectorAll("[data-open-modal]").forEach((btn) => {
-      btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
-    });
-    dom.projectGrid.querySelectorAll("[data-toggle-star]").forEach((btn) => {
-      btn.addEventListener("click", () => toggleShortlist(btn.getAttribute("data-toggle-star")));
-    });
-    dom.projectGrid.querySelectorAll("[data-toggle-compare]").forEach((btn) => {
-      btn.addEventListener("click", () => toggleCompare(btn.getAttribute("data-toggle-compare")));
-    });
+          <!-- Avatar + Title + Language -->
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="flex min-w-0 items-center gap-3">
+              ${renderAvatarHtml(p, "h-10 w-10")}
+              <div class="min-w-0">
+                ${owner ? `<div class="truncate text-[11px] font-medium text-muted">${escapeHtml(owner)}</div>` : ""}
+                <h3 class="truncate text-base font-bold leading-snug text-main">
+                  <button
+                    type="button"
+                    data-open-modal="${escapeHtml(p.id)}"
+                    class="text-left hover:underline focus:outline-none"
+                  >${escapeHtml(repo)}</button>
+                </h3>
+              </div>
+            </div>
+            <span class="surface-subtle inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium text-sub">
+              <span class="h-2 w-2 rounded-full" style="background-color: ${langColor};"></span>
+              <span>${escapeHtml(p.language)}</span>
+            </span>
+          </div>
+
+          <!-- Star, Heat & Health Telemetry Box -->
+          <div class="surface-subtle mt-3.5 rounded-xl px-3.5 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono-num inline-flex items-center gap-1 text-sm font-bold text-main">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color: var(--accent-amber);" aria-hidden="true">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                  <span>${escapeHtml(p.starsDisplay)}</span>
+                </span>
+                ${dailyBadge}
+              </div>
+              <span class="font-mono-num text-[11px] font-medium text-muted">熱度 ${p.heatScore}</span>
+            </div>
+            <div class="heat-track mt-2 h-1.5 w-full" aria-label="熱度指數 ${p.heatScore} / 100">
+              <div class="heat-fill ${heatFillClass}" style="width: ${p.heatScore}%;"></div>
+            </div>
+            ${telemetryHtml}
+          </div>
+
+          <!-- Structured Three-Part Summary -->
+          <div class="mt-4 space-y-3 text-[13px] leading-relaxed">
+            <div class="card-section-block" style="border-left-color: rgba(16, 185, 129, 0.45);">
+              <div class="card-section-label">
+                <span class="card-section-dot" style="background-color: var(--accent-primary);"></span>
+                <span>核心功能</span>
+              </div>
+              <p class="text-main">${escapeHtml(p.coreFunction)}</p>
+            </div>
+
+            <div class="card-section-block" style="border-left-color: rgba(14, 165, 233, 0.45);">
+              <div class="card-section-label">
+                <span class="card-section-dot" style="background-color: var(--accent-sky);"></span>
+                <span>實現原理與操作交互</span>
+              </div>
+              <p class="text-sub">${escapeHtml(p.architecture)}</p>
+            </div>
+
+            <div class="card-section-block" style="border-left-color: rgba(245, 158, 11, 0.45);">
+              <div class="card-section-label">
+                <span class="card-section-dot" style="background-color: var(--accent-amber);"></span>
+                <span>核心價值與適用場景</span>
+              </div>
+              <p class="text-sub">${escapeHtml(p.valueAndUseCase)}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Footer Actions -->
+        <div class="mt-5 flex items-center justify-between gap-2 border-t border-hairline pt-3.5">
+          <button
+            type="button"
+            data-open-modal="${escapeHtml(p.id)}"
+            class="btn-secondary flex-1 rounded-xl px-3 py-2 text-xs font-semibold"
+          >
+            展開詳情與檢查點
+          </button>
+          <a
+            href="${escapeHtml(safeUrl(p.url))}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-ghost inline-flex items-center gap-1 rounded-xl border border-hairline px-3 py-2 text-xs font-semibold"
+            aria-label="在 GitHub 開啟 ${escapeHtml(p.name)}"
+          >
+            <span>GitHub</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7"></path>
+              <path d="M7 7h10v10"></path>
+            </svg>
+          </a>
+        </div>
+      </article>`;
   }
 
   function toggleShortlist(projectId) {
-    const project = PROJECTS.find((p) => p.id === projectId);
+    const project = getProject(projectId);
     if (!project) return;
     if (state.shortlist.has(projectId)) {
       state.shortlist.delete(projectId);
@@ -1005,11 +987,13 @@
       "| 專案 | 領域 | Stars | Fork/Star 比 | 授權 | 健康燈號 | 最近推送 |",
       "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |"
     ];
+    // Keep each value inside its own Markdown table cell
+    const cell = (value) => String(value ?? "-").replace(/\s+/g, " ").replace(/\|/g, "\\|");
     items.forEach((p) => {
       lines.push(
-        `| [${p.name}](${p.url}) | ${p.domain} | ${p.starsDisplay} | ${
+        `| [${cell(p.name)}](${p.url}) | ${cell(p.domain)} | ${cell(p.starsDisplay)} | ${
           typeof p.forkRatio === "number" ? `${p.forkRatio}%` : "-"
-        } | ${p.license || "-"} | ${p.healthSignal || "-"} | ${p.lastPushed || "-"} |`
+        } | ${cell(p.license || "-")} | ${cell(p.healthSignal || "-")} | ${cell(p.lastPushed || "-")} |`
       );
     });
     lines.push("", "## 詳細評估與第一步建議", "");
@@ -1053,7 +1037,7 @@
   function renderCompareDock() {
     if (!dom.compareDock) return;
     const selected = state.compareIds
-      .map((id) => PROJECTS.find((p) => p.id === id))
+      .map(getProject)
       .filter(Boolean);
 
     dom.compareDock.classList.toggle("is-visible", selected.length > 0);
@@ -1077,15 +1061,11 @@
         : `再選 1 個即可對比 (${selected.length}/3)`;
     dom.compareOpenBtn.disabled = selected.length < 2;
     dom.compareOpenBtn.style.opacity = selected.length < 2 ? "0.6" : "1";
-
-    dom.compareDockChips.querySelectorAll("[data-remove-compare]").forEach((btn) => {
-      btn.addEventListener("click", () => toggleCompare(btn.getAttribute("data-remove-compare")));
-    });
   }
 
   function openCompareModal() {
     const selected = state.compareIds
-      .map((id) => PROJECTS.find((p) => p.id === id))
+      .map(getProject)
       .filter(Boolean);
     if (selected.length < 2) {
       showToast("請至少選擇 2 個專案進行並排對比");
@@ -1108,13 +1088,13 @@
     document.body.style.overflow = "";
   }
 
-  function renderOverlayRadarSvg(selected) {
-    const cx = 190;
-    const cy = 135;
-    const maxR = 90;
+  /**
+   * Shared 7-axis radar scaffolding: a point mapper, the concentric grid and the axis lines.
+   * Used by the analyzer's need radar and the compare modal's overlay radar.
+   */
+  function buildRadarFrame(cx, cy, maxR) {
     const n = DIMENSIONS.length || 7;
     const rings = [0.25, 0.5, 0.75, 1];
-
     const pointAt = (idx, ratio) => {
       const angle = (Math.PI * 2 * idx) / n - Math.PI / 2;
       return {
@@ -1122,38 +1102,38 @@
         y: cy + Math.sin(angle) * maxR * ratio
       };
     };
+    const toPoints = (ratioAt) =>
+      DIMENSIONS.map((dim, i) => {
+        const p = pointAt(i, ratioAt(dim, i));
+        return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+      }).join(" ");
 
     const gridPolygons = rings
-      .map((r) => {
-        const pts = DIMENSIONS.map((_, i) => {
-          const p = pointAt(i, r);
-          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-        }).join(" ");
-        return `<polygon points="${pts}" fill="none" stroke="var(--chart-grid)" stroke-width="1"></polygon>`;
-      })
+      .map((r) => `<polygon points="${toPoints(() => r)}" fill="none" stroke="var(--chart-grid)" stroke-width="1"></polygon>`)
       .join("");
-
     const axisLines = DIMENSIONS.map((_, i) => {
       const p = pointAt(i, 1);
       return `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1"></line>`;
     }).join("");
+    const labelAnchor = (p) => (Math.abs(p.x - cx) < 12 ? "middle" : p.x > cx ? "start" : "end");
+
+    return { pointAt, toPoints, gridPolygons, axisLines, labelAnchor };
+  }
+
+  function renderOverlayRadarSvg(selected) {
+    const { pointAt, toPoints, gridPolygons, axisLines, labelAnchor } = buildRadarFrame(190, 135, 90);
 
     const polygons = selected
       .map((proj, pIdx) => {
         const style = COMPARE_COLORS[pIdx % COMPARE_COLORS.length];
-        const pts = DIMENSIONS.map((dim, i) => {
-          const val = Math.max(1, (proj.fitDimensions && proj.fitDimensions[dim.key]) || 0) / 10;
-          const pt = pointAt(i, val);
-          return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-        }).join(" ");
+        const pts = toPoints((dim) => Math.max(1, (proj.fitDimensions && proj.fitDimensions[dim.key]) || 0) / 10);
         return `<polygon points="${pts}" fill="${style.fill}" stroke="${style.stroke}" stroke-width="2.2" stroke-linejoin="round"></polygon>`;
       })
       .join("");
 
     const labels = DIMENSIONS.map((dim, i) => {
       const p = pointAt(i, 1.24);
-      const anchor = Math.abs(p.x - cx) < 12 ? "middle" : p.x > cx ? "start" : "end";
-      return `<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="var(--text-secondary)" font-size="11" font-weight="600">${escapeHtml(dim.shortLabel)}</text>`;
+      return `<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="${labelAnchor(p)}" dominant-baseline="middle" fill="var(--text-secondary)" font-size="11" font-weight="600">${escapeHtml(dim.shortLabel)}</text>`;
     }).join("");
 
     return `
@@ -1291,7 +1271,7 @@
      Detail Modal & Persisted Adoption Checkpoints
      ========================================================================== */
   function openModal(projectId) {
-    const project = PROJECTS.find((p) => p.id === projectId);
+    const project = getProject(projectId);
     if (!project) return;
 
     state.activeModalProjectId = projectId;
@@ -1318,7 +1298,7 @@
 
     dom.modalTitle.textContent = project.name;
     dom.modalHeatLine.textContent = `${project.heatLabel} · 近 7 日 ${formatSevenDayStars(project)} · 收錄日期 ${project.addedDate} · 熱度指數 ${project.heatScore}/100`;
-    dom.modalGithubLink.href = project.url;
+    dom.modalGithubLink.href = safeUrl(project.url) || "#";
 
     renderModalBody(project);
 
@@ -1447,16 +1427,6 @@
 
       <div class="flex flex-wrap gap-2 pt-1">${tagsHtml}</div>
     `;
-
-    dom.modalBody.querySelectorAll("[data-checkpoint-idx]").forEach((checkbox) => {
-      checkbox.addEventListener("change", (e) => {
-        const idx = Number(e.target.getAttribute("data-checkpoint-idx"));
-        if (!state.checkpoints[project.id]) state.checkpoints[project.id] = {};
-        state.checkpoints[project.id][idx] = e.target.checked;
-        saveCheckpoints();
-        renderModalBody(project);
-      });
-    });
   }
 
   function closeModal() {
@@ -1482,18 +1452,6 @@
           ${escapeHtml(preset.label)}
         </button>`;
     }).join("");
-
-    dom.presetButtons.querySelectorAll("[data-preset-id]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const preset = ANALYZER_PRESETS.find((p) => p.id === btn.getAttribute("data-preset-id"));
-        if (!preset) return;
-        state.selectedPresetId = preset.id;
-        dom.projectDescInput.value = preset.description;
-        updatePresetStyles();
-        dom.analyzerModeBadge.textContent = `範例模式：${preset.label}`;
-        runFitAnalysis();
-      });
-    });
 
     renderBoostChips();
 
@@ -1522,19 +1480,6 @@
     }).join("");
 
     dom.clearBoostBtn.classList.toggle("hidden", state.boostedDimensions.size === 0);
-
-    dom.dimensionBoostChips.querySelectorAll("[data-boost-dim]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.getAttribute("data-boost-dim");
-        if (state.boostedDimensions.has(key)) {
-          state.boostedDimensions.delete(key);
-        } else {
-          state.boostedDimensions.add(key);
-        }
-        renderBoostChips();
-        runFitAnalysis();
-      });
-    });
   }
 
   function analyzeProjectText(rawText) {
@@ -1657,34 +1602,7 @@
   }
 
   function renderAnalyzerDimChart(analysis) {
-    const cx = 165;
-    const cy = 128;
-    const maxR = 82;
-    const n = DIMENSIONS.length || 7;
-    const rings = [0.25, 0.5, 0.75, 1];
-
-    const pointAt = (idx, ratio) => {
-      const angle = (Math.PI * 2 * idx) / n - Math.PI / 2;
-      return {
-        x: cx + Math.cos(angle) * maxR * ratio,
-        y: cy + Math.sin(angle) * maxR * ratio
-      };
-    };
-
-    const gridPolygons = rings
-      .map((r) => {
-        const pts = DIMENSIONS.map((_, i) => {
-          const p = pointAt(i, r);
-          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-        }).join(" ");
-        return `<polygon points="${pts}" fill="none" stroke="var(--chart-grid)" stroke-width="1"></polygon>`;
-      })
-      .join("");
-
-    const axisLines = DIMENSIONS.map((_, i) => {
-      const p = pointAt(i, 1);
-      return `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1"></line>`;
-    }).join("");
+    const { pointAt, gridPolygons, axisLines, labelAnchor } = buildRadarFrame(165, 128, 82);
 
     const dataPts = DIMENSIONS.map((dim, i) => {
       const val = Math.max(12, analysis.dimScores[dim.key] || 0) / 100;
@@ -1701,10 +1619,9 @@
 
     const axisLabels = DIMENSIONS.map((dim, i) => {
       const p = pointAt(i, 1.24);
-      const anchor = Math.abs(p.x - cx) < 12 ? "middle" : p.x > cx ? "start" : "end";
       const score = analysis.dimScores[dim.key] || 0;
       return `
-        <text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="var(--text-secondary)" font-size="10.5" font-weight="600">
+        <text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="${labelAnchor(p)}" dominant-baseline="middle" fill="var(--text-secondary)" font-size="10.5" font-weight="600">
           ${escapeHtml(dim.shortLabel)} <tspan fill="var(--text-primary)" class="font-mono-num">${score}</tspan>
         </text>`;
     }).join("");
@@ -1791,10 +1708,6 @@
         ${rowsSvg}
       </svg>
     `;
-
-    dom.analyzerTop5Chart.querySelectorAll("[data-open-modal]").forEach((el) => {
-      el.addEventListener("click", () => openModal(el.getAttribute("data-open-modal")));
-    });
   }
 
   function renderAnalyzerTop5List(top5) {
@@ -1867,7 +1780,7 @@
                 檢視詳情與檢查點
               </button>
               <a
-                href="${escapeHtml(p.url)}"
+                href="${escapeHtml(safeUrl(p.url))}"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="btn-ghost inline-flex items-center gap-1 rounded-lg border border-hairline px-3.5 py-1.5 text-xs font-semibold"
@@ -1882,22 +1795,79 @@
           </div>`;
       })
       .join("");
-
-    dom.analyzerTop5List.querySelectorAll("[data-open-modal]").forEach((btn) => {
-      btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-modal")));
-    });
-    dom.analyzerTop5List.querySelectorAll("[data-toggle-compare]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        toggleCompare(btn.getAttribute("data-toggle-compare"));
-        showToast("已更新並排對比清單（見畫面下方對比列）");
-      });
-    });
   }
 
   /* ==========================================================================
      Event Listeners & Initialization
      ========================================================================== */
+  function bindDelegatedEvents() {
+    // Open the detail modal from any rendered card, chart row or Top 5 entry
+    [dom.starsBarSvg, dom.projectGrid, dom.analyzerTop5Chart, dom.analyzerTop5List].forEach((container) => {
+      delegate(container, "click", "[data-open-modal]", (el) => openModal(el.getAttribute("data-open-modal")));
+    });
+
+    delegate(dom.spotlightGrid, "click", "[data-spotlight-open]", (el) => openModal(el.getAttribute("data-spotlight-open")));
+    delegate(dom.spotlightGrid, "keydown", "[data-spotlight-open]", (el, e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openModal(el.getAttribute("data-spotlight-open"));
+      }
+    });
+
+    delegate(dom.domainDonutSvg, "click", "[data-domain-slice]", (el) => toggleDomainFromChart(el.getAttribute("data-domain-slice")));
+    delegate(dom.domainLegendList, "click", "[data-domain-legend]", (el) => toggleDomainFromChart(el.getAttribute("data-domain-legend")));
+
+    delegate(dom.categoryFilters, "click", "[data-category]", (el) => {
+      state.category = el.getAttribute("data-category");
+      renderAllProjectViews();
+    });
+    delegate(dom.domainFilters, "click", "[data-domain]", (el) => {
+      state.domain = el.getAttribute("data-domain");
+      renderAllProjectViews();
+    });
+
+    delegate(dom.projectGrid, "click", "[data-toggle-star]", (el) => toggleShortlist(el.getAttribute("data-toggle-star")));
+    delegate(dom.projectGrid, "click", "[data-toggle-compare]", (el) => toggleCompare(el.getAttribute("data-toggle-compare")));
+    delegate(dom.compareDockChips, "click", "[data-remove-compare]", (el) => toggleCompare(el.getAttribute("data-remove-compare")));
+    delegate(dom.analyzerTop5List, "click", "[data-toggle-compare]", (el) => {
+      toggleCompare(el.getAttribute("data-toggle-compare"));
+      showToast("已更新並排對比清單（見畫面下方對比列）");
+    });
+
+    delegate(dom.presetButtons, "click", "[data-preset-id]", (el) => {
+      const preset = ANALYZER_PRESETS.find((p) => p.id === el.getAttribute("data-preset-id"));
+      if (!preset) return;
+      state.selectedPresetId = preset.id;
+      dom.projectDescInput.value = preset.description;
+      updatePresetStyles();
+      dom.analyzerModeBadge.textContent = `範例模式：${preset.label}`;
+      runFitAnalysis();
+    });
+    delegate(dom.dimensionBoostChips, "click", "[data-boost-dim]", (el) => {
+      const key = el.getAttribute("data-boost-dim");
+      if (state.boostedDimensions.has(key)) {
+        state.boostedDimensions.delete(key);
+      } else {
+        state.boostedDimensions.add(key);
+      }
+      renderBoostChips();
+      runFitAnalysis();
+    });
+
+    delegate(dom.modalBody, "change", "[data-checkpoint-idx]", (el) => {
+      const project = getProject(state.activeModalProjectId);
+      if (!project) return;
+      const idx = Number(el.getAttribute("data-checkpoint-idx"));
+      if (!state.checkpoints[project.id]) state.checkpoints[project.id] = {};
+      state.checkpoints[project.id][idx] = el.checked;
+      saveCheckpoints();
+      renderModalBody(project);
+    });
+  }
+
   function bindEvents() {
+    bindDelegatedEvents();
+
     dom.themeToggle.addEventListener("click", () => {
       applyTheme(state.theme === "dark" ? "light" : "dark");
     });
@@ -2034,7 +2004,7 @@
     });
 
     dom.modalCopyBtn.addEventListener("click", async () => {
-      const project = PROJECTS.find((p) => p.id === state.activeModalProjectId);
+      const project = getProject(state.activeModalProjectId);
       if (!project) return;
       try {
         await navigator.clipboard.writeText(project.url);
