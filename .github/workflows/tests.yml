@@ -2,9 +2,16 @@ name: Tests
 
 on:
   pull_request:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -15,8 +22,36 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python3 -m unittest discover -s scripts -v
+
+      - name: Lint Python (ruff)
+        run: |
+          python3 -m pip install --quiet ruff==0.17.8
+          ruff check --output-format=github .
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s scripts -v
+
+      - name: Check front-end JavaScript syntax
+        run: |
+          node --version
+          node --check src/app.js
+          node --check src/data/projects.js
+
+      - name: Check the dataset loads the way the page loads it
+        run: |
+          node -e '
+            globalThis.window = {};
+            const data = require("./src/data/projects.js");
+            const projects = data.RADAR_PROJECTS || [];
+            if (!data.RADAR_META || !Array.isArray(data.RADAR_DIMENSIONS) || projects.length === 0) {
+              console.error("src/data/projects.js did not define RADAR_META / RADAR_DIMENSIONS / RADAR_PROJECTS");
+              process.exit(1);
+            }
+            console.log(`OK: ${projects.length} projects, lastUpdated ${data.RADAR_META.lastUpdated}`);
+          '
+
       - name: Try the live fetch without writing files
+        if: github.event_name == 'pull_request'
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
