@@ -17,7 +17,7 @@
 
 ## Orca 自動排程守則（無人值守）
 
-這個 repo 也會被 Jeff 的 Azure VM（jeffaivm）上的 Orca 排程，在沒人看著的時候用 Auto 權限模式操作。下面幾條比任何排程 prompt 都優先。
+這個 repo 也會被 既有的 Orca 排程，在沒人看著的時候用 Auto 權限模式操作。下面幾條比任何排程 prompt 都優先。
 
 - 一律不做：force push、改寫已推送的歷史、刪除不是自己開的分支、合併別人的 PR。
 - 不新增、不刪除 GitHub Actions workflow，也不改它們的排程時間或頻率（Actions 額度有限）。
